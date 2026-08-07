@@ -65,7 +65,7 @@ def api_post(path: str, payload: dict) -> dict:
 ```python
 video_inpaint_masks = [
     {
-        "type": "remove_only_ocr",
+        "type": "trans_only_ocr",
         "start": 0,
         "end": 99999,
         "region": [
@@ -113,12 +113,12 @@ print(f"任务创建成功，Work ID: {work_id}")
 
 #### `videoInpaintMasks` 识别范围框
 
-OCR 提取模式下，`videoInpaintMasks` 只支持 `remove_only_ocr` 类型：
+OCR 提取模式下，`videoInpaintMasks` 只支持 `trans_only_ocr` 类型：
 
 ```json
 [
   {
-    "type": "remove_only_ocr",
+    "type": "trans_only_ocr",
     "start": 0,
     "end": 99999,
     "region": [
@@ -135,7 +135,7 @@ OCR 提取模式下，`videoInpaintMasks` 只支持 `remove_only_ocr` 类型：
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `type` | `string` | 框类型，OCR 提取模式固定传 `remove_only_ocr`。 |
+| `type` | `string` | 框类型，OCR 提取模式固定传 `trans_only_ocr`。 |
 | `start` | `number` | 开始时间点，单位秒。不传时默认从 `0` 开始。 |
 | `end` | `number` | 结束时间点，单位秒。不传时默认到视频总时长。 |
 | `to_end` | `number` | 可选，用于跳过片尾，例如 `10` 表示跳过最后 10 秒。`end` 和 `to_end` 只能二选一。 |
@@ -172,7 +172,7 @@ OCR 提取模式下，`videoInpaintMasks` 只支持 `remove_only_ocr` 类型：
 - 用户要从视频画面里的硬字幕提取 SRT 时，优先使用 OCR 字幕提取。
 - 用户要根据音频中的人声转写字幕时，使用 [ASR 提取视频字幕](./25-asr-subtitle-extraction.md)。
 - 本功能为异步任务；生产接入推荐使用 `callback` 接收结果，轮询作为查询和补偿兜底。
-- OCR 提取必须传 `videoInpaintMasks`，且框类型必须是 `remove_only_ocr`。
+- OCR 提取必须传 `videoInpaintMasks`，且框类型必须是 `trans_only_ocr`；不要使用字幕擦除场景的 `remove_only_ocr`。
 - 如果用户不需要翻译，`lang` 必须与 `videoInpaintLang` 保持一致。
 - OCR 字幕提取只产出 SRT 文件，不产出处理后视频；查询结果时读取 `srcSrtUrl` / `tgtSrtUrl`，不要等待 `videoUrl`。
 

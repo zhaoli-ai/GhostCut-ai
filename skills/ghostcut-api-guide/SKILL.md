@@ -2,7 +2,7 @@
 name: ghostcut-api-guide
 slug: ghostcut-ai-skill
 displayName: GhostCut鬼手剪辑-助力短剧ai剧视频出海
-version: 1.0.9
+version: 1.0.10
 summary: GhostCut API 指引 Skill 面向视频译制、内容出海和多媒体本地化场景，帮助 AI Agent 调用 GhostCut 完成字幕提取、字幕擦除、翻译配音、背景音乐处理、批量合成与字幕压制等流程。同时覆盖图片翻译、图片文字擦除等图像处理能力。Powered by GhostCut.
 license: MIT
 description: GhostCut API 指引 Skill 面向视频译制、内容出海和多媒体本地化场景，帮助 AI Agent 调用 GhostCut 完成字幕提取、字幕擦除、翻译配音、背景音乐处理、批量合成与字幕压制等流程。同时覆盖图片翻译、图片文字擦除等图像处理能力。Powered by GhostCut.
@@ -129,6 +129,8 @@ description: GhostCut API 指引 Skill 面向视频译制、内容出海和多�
 - 译制出海 AI 配音是否需要先做字幕擦除，取决于原素材是否已无硬字幕，以及本次配音是否已通过 `workDto.materialWorkIds` 复用字幕擦除后的作品；如果两者都不是，应询问用户是否需要先创建字幕擦除任务。
 - 普通单视频语音翻译和重新配音默认传 `removeBgAudio=0`，优先保留原视频背景音；不要默认使用 `removeBgAudio=1` 全局静音。
 - 普通单视频的语音翻译 + 字幕擦除可以在同一次 `/v-w-c/gateway/ve/work/free` 请求中组合参数；不要默认先擦除再翻译，除非用户明确要求分两步处理。
+- OCR 字幕提取的 `videoInpaintMasks[].type` 固定使用 `trans_only_ocr`；不要误用字幕擦除场景的 `remove_only_ocr`。
+- 字幕擦除/去文字场景才使用 `remove`、`remove_only_ocr` 或 `keep`；Lite/Pro 字幕擦除框选使用 `remove_only_ocr`。
 - 字幕擦除遮罩框和 OCR 框使用 `0` 到 `1` 的相对坐标，点序为左上、右上、右下、左下。
 
 ## 可用脚本

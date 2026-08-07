@@ -165,7 +165,7 @@ OCR 适合视频画面中已经有硬字幕，需要识别并提取字幕的场�
 | `needChineseOcclude` | `videoEditParamsDto` | `14` |
 | `videoInpaintLang` | `videoEditParamsDto` | 画面字幕语言，例如 `zh` |
 | `videoInpaintMasks` | `videoEditParamsDto` | OCR 识别区域 |
-| `videoInpaintMasks[].type` | `videoEditParamsDto` | OCR 框类型。框选、坐标和时间规则与普通单视频 OCR 完全一致；当前译制出海示例使用 `trans_only_ocr`。 |
+| `videoInpaintMasks[].type` | `videoEditParamsDto` | OCR 框类型，固定使用 `trans_only_ocr`。框选、坐标和时间规则与普通单视频 OCR 完全一致。 |
 
 请求示例：
 
@@ -324,7 +324,7 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `type` | `String` | OCR 识别框类型。当前译制出海示例使用 `trans_only_ocr`；框选坐标规则与普通单视频 OCR 的 `remove_only_ocr` 一致。 |
+| `type` | `String` | OCR 识别框类型，固定使用 `trans_only_ocr`。框选坐标规则与普通单视频 OCR 一致。 |
 | `start` | `Number` | 框开始生效的时间点，单位秒。不传时通常表示从视频开头开始。 |
 | `end` | `Number` | 框结束生效的绝对时间点，单位秒。和 `to_end` 二选一。 |
 | `to_end` | `Number` | 距离视频结尾多少秒前停止生效。`to_end: 10` 表示跳过最后 10 秒。 |
@@ -383,7 +383,7 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
 - 用户要从音频人声转写字幕时，用 ASR。
 - 本功能为异步任务；生产接入推荐传入 `callback` 接收结果，轮询作为查询和补偿兜底。
 - 用户要从画面硬字幕识别字幕时，用 OCR。
-- OCR 必须提供 `videoInpaintMasks`。框选坐标、点序、时间字段与普通单视频 OCR 规则完全一致。
+- OCR 必须提供 `videoInpaintMasks`，且 `videoInpaintMasks[].type` 固定使用 `trans_only_ocr`。框选坐标、点序、时间字段与普通单视频 OCR 规则完全一致。
 - 不需要翻译时，`lang` 与 `sourceLang` 或 `videoInpaintLang` 保持一致。
 - 本模块的 `videoInpaintMasks` 示例是数组对象，不要默认转成 JSON 字符串。
 - 字幕提取完成后不要只停在任务成功状态；继续查询字幕素材列表获得 `idVeMaterialSrt`。
