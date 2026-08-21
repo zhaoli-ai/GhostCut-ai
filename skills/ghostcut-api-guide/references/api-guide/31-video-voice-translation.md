@@ -278,7 +278,7 @@ task_payload = {
     "subtitle_infer_on": true,
     "auto_correct_on": false,
     "strip_last_punct_on": false,
-    "scene_filter_on": true
+    "scene_filter_on": false
   },
   "customer_input_srt": {
     "source": "https://example.com/source.srt",
@@ -309,7 +309,7 @@ task_payload = {
 | `extra_inpaint_config.subtitle_infer_on` | `boolean` | 字幕推断开关，适用于长时间停留在某区域的文字。 |
 | `extra_inpaint_config.auto_correct_on` | `boolean` | OCR 自动校准开关，默认关闭。 |
 | `extra_inpaint_config.strip_last_punct_on` | `boolean` | 是否去除句末标点，默认关闭。 |
-| `extra_inpaint_config.scene_filter_on` | `boolean` | 场景文字过滤开关，默认开启。 |
+| `extra_inpaint_config.scene_filter_on` | `boolean` | 场景文字过滤开关，默认关闭。设置为 `true` 时开启场景文字过滤。 |
 | `customer_input_srt.source` | `string` | 原文 SRT 链接。只传 `source` 时，系统会自动翻译并配音。 |
 | `customer_input_srt.translation` | `string` | 译文 SRT 链接。若同时传 `source` 和 `translation`，系统会跳过翻译，直接使用 `translation` 中的台词进行压制和配音；两者句子必须一一对应。 |
 | `customer_input.content` | `array` | 精准注入台词时间轴。传入后会跳过 ASR/OCR 识别，完全信任传入的时间轴和台词。 |

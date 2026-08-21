@@ -81,7 +81,7 @@ extra_options = {
     "extra_inpaint_config": {
         "auto_correct_on": False,
         "strip_last_punct_on": False,
-        "scene_filter_on": True,
+        "scene_filter_on": False,
     }
 }
 
@@ -150,7 +150,7 @@ OCR 提取模式下，`videoInpaintMasks` 只支持 `trans_only_ocr` 类型：
   "extra_inpaint_config": {
     "auto_correct_on": false,
     "strip_last_punct_on": false,
-    "scene_filter_on": true
+    "scene_filter_on": false
   }
 }
 ```
@@ -161,7 +161,7 @@ OCR 提取模式下，`videoInpaintMasks` 只支持 `trans_only_ocr` 类型：
 | --- | --- | --- |
 | `extra_inpaint_config.auto_correct_on` | `boolean` | 自动校准开关。默认保持 `false`；仅在识别偏差较大时开启。 |
 | `extra_inpaint_config.strip_last_punct_on` | `boolean` | 是否去除字幕结尾标点符号。 |
-| `extra_inpaint_config.scene_filter_on` | `boolean` | 场景文字过滤开关，默认建议 `true`。当文字阴影较大、字体过细或视频分辨率过低导致漏识别时，可关闭后重新提取。 |
+| `extra_inpaint_config.scene_filter_on` | `boolean` | 场景文字过滤开关，默认值为 `false`。设置为 `true` 可过滤部分场景文字；如果需要尽量保留场景文字，使用 `false`。 |
 
 ### 3. 查询任务状态
 

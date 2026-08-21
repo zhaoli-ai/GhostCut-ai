@@ -189,7 +189,7 @@ OCR 适合视频画面中已经有硬字幕，需要识别并提取字幕的场�
           "extra_inpaint_config": {
             "auto_correct_on": false,
             "strip_last_punct_on": false,
-            "scene_filter_on": true
+            "scene_filter_on": false
           }
         }
       },
@@ -268,7 +268,7 @@ payload = {
                     "extra_inpaint_config": {
                         "auto_correct_on": False,
                         "strip_last_punct_on": False,
-                        "scene_filter_on": True
+                        "scene_filter_on": False
                     }
                 }
             },

@@ -10,6 +10,7 @@
 | `video-inpaint-advanced-lite-fullscreen.payload.json` | 创建视频去文字任务：高擦 Lite，1 个全屏大小的框选范围。 |
 | `work-status.payload.json` | 查询普通视频处理任务状态的请求体模板。 |
 | `image-translate.payload.json` | 创建图片中文翻英文并合成结果图的请求体模板，默认使用演示图片 URL。 |
+| `video_voice_translation_clone.py` | 视频 + 源 SRT + 译文 SRT 的情感克隆配音示例，含签名、提交和状态轮询。 |
 
 ## 常用命令
 
@@ -28,6 +29,22 @@ python scripts/ghostcut_api.py post --path /v-w-c/gateway/ve/work/free --payload
 python scripts/ghostcut_api.py work-status 521461135
 python scripts/ghostcut_api.py point-balance
 ```
+
+## 视频语音翻译 + 情感克隆
+
+`video_voice_translation_clone.py` 使用 `wyTaskType=VOICE_CLONE_PRO`，
+由系统自动复刻源视频说话人的声线和情感，不需要音色 ID：
+
+```bash
+python examples/video_voice_translation_clone.py \
+  --video-url "https://example.com/input.mp4" \
+  --source-srt-url "https://example.com/source.srt" \
+  --translation-srt-url "https://example.com/translation.srt" \
+  --source-lang zh --target-lang en
+```
+
+视频和两个 SRT 都必须是 GhostCut 服务端可直接访问的公网 URL；本地文件先按
+`references/api-guide/10-file-upload.md` 上传。
 
 说明：
 
