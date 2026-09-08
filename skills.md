@@ -167,6 +167,10 @@ skills/
 - `skills/ghostcut-api-guide/references/sample-assets.md`：演示素材说明。
 - `skills/ghostcut-api-guide/scripts/ghostcut_api.py`：签名、上传、查询状态等辅助脚本。
 
+## 国内对话助手（清言 / 扣子 / Dify）
+
+不走 `npx skills` 时，用 [`plugins/`](./plugins/)：智谱清言智能体文案、扣子与 Dify 的 OpenAPI、可上传知识库。产品站仍是 https://cn.jollytoday.com/ 。
+
 ## 参与贡献
 
 欢迎一起来建设！你可以通过以下方式参与：

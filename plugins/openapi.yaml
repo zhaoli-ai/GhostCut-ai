@@ -1,0 +1,208 @@
+openapi: 3.0.3
+info:
+  title: 鬼手剪辑 GhostCut API
+  description: |
+    国内视频本地化 API。鉴权：请求头 AppKey + AppSign。
+    AppSign = md5(md5(请求体JSON) + AppSecret)，请求体须与签名字符串完全一致。
+    凭证：https://cn.jollytoday.com/center/
+    产品站：https://cn.jollytoday.com/api/
+  version: "1.0.0"
+  contact:
+    url: https://cn.jollytoday.com/api/
+servers:
+  - url: https://api.zhaoli.com
+    description: 鬼手剪辑生产 API
+tags:
+  - name: video
+    description: 单视频处理
+  - name: image
+    description: 图片处理
+  - name: account
+    description: 账户
+paths:
+  /v-w-c/gateway/ve/work/free:
+    post:
+      operationId: createVideoTask
+      tags: [video]
+      summary: 创建视频处理任务
+      description: |
+        去字幕、字幕压制、OCR/ASR、配音翻译等共用此接口，靠请求体字段区分。
+        返回成功只表示已提交。从 body.dataList[0].id 取作品 ID，再调用 queryVideoStatus。
+      parameters:
+        - $ref: "#/components/parameters/AppKey"
+        - $ref: "#/components/parameters/AppSign"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateVideoTaskRequest"
+            example:
+              urls:
+                - https://gc100.cdn.izhaoli.cn/demo/1691660164246.mp4
+              needChineseOcclude: 1
+              videoInpaintLang: zh
+      responses:
+        "200":
+          description: 任务已受理
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateVideoTaskResponse"
+  /v-w-c/gateway/ve/work/status:
+    post:
+      operationId: queryVideoStatus
+      tags: [video]
+      summary: 查询视频任务状态
+      description: processStatus 等于 1 时读取 videoUrl；小于 1 处理中；大于 1 失败。
+      parameters:
+        - $ref: "#/components/parameters/AppKey"
+        - $ref: "#/components/parameters/AppSign"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idWorks]
+              properties:
+                idWorks:
+                  type: array
+                  items:
+                    type: string
+            example:
+              idWorks:
+                - "521461135"
+      responses:
+        "200":
+          description: 查询结果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QueryVideoStatusResponse"
+  /v-w-c/gateway/ve/point/query:
+    post:
+      operationId: queryPointBalance
+      tags: [account]
+      summary: 查询点卡余额
+      parameters:
+        - $ref: "#/components/parameters/AppKey"
+        - $ref: "#/components/parameters/AppSign"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+            example: {}
+      responses:
+        "200":
+          description: 余额
+  /v-w-c/gateway/ve/image/translate:
+    post:
+      operationId: createImageTask
+      tags: [image]
+      summary: 创建图片擦除或翻译任务
+      parameters:
+        - $ref: "#/components/parameters/AppKey"
+        - $ref: "#/components/parameters/AppSign"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: 字段以官方图片处理文档为准
+      responses:
+        "200":
+          description: 任务已受理
+  /v-w-c/gateway/ve/image/translate/query:
+    post:
+      operationId: queryImageStatus
+      tags: [image]
+      summary: 查询图片任务状态
+      parameters:
+        - $ref: "#/components/parameters/AppKey"
+        - $ref: "#/components/parameters/AppSign"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: 查询结果
+components:
+  parameters:
+    AppKey:
+      name: AppKey
+      in: header
+      required: true
+      schema:
+        type: string
+      description: 用户中心中的 AppKey
+    AppSign:
+      name: AppSign
+      in: header
+      required: true
+      schema:
+        type: string
+      description: md5(md5(body) + AppSecret)
+  schemas:
+    CreateVideoTaskRequest:
+      type: object
+      required: [urls]
+      properties:
+        urls:
+          type: array
+          items:
+            type: string
+            format: uri
+          description: 可公网访问的视频 URL，不能含中文
+        needChineseOcclude:
+          type: integer
+          description: 1 全屏自动擦除；2 按 videoInpaintMasks 指定区域
+        videoInpaintLang:
+          type: string
+          description: all / zh / en / ja / ko / ar
+        videoInpaintMasks:
+          type: string
+          description: JSON 字符串，框选区域
+        extraOptions:
+          type: string
+          description: JSON 字符串，如擦除模型
+        callback:
+          type: string
+          format: uri
+          description: 任务完成回调 URL
+    CreateVideoTaskResponse:
+      type: object
+      properties:
+        body:
+          type: object
+          properties:
+            dataList:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+    QueryVideoStatusResponse:
+      type: object
+      properties:
+        body:
+          type: object
+          properties:
+            content:
+              type: array
+              items:
+                type: object
+                properties:
+                  processStatus:
+                    type: integer
+                  videoUrl:
+                    type: string
+                  errorDetail:
+                    type: string

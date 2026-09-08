@@ -1,6 +1,8 @@
 # GhostCut-ai
 
-GhostCut-ai contains Agent-oriented skills and reference material for using GhostCut APIs.
+鬼手剪辑（GhostCut）官方 Agent Skill 与插件仓库。国内产品站：[cn.jollytoday.com](https://cn.jollytoday.com/) · API 文档入口：[cn.jollytoday.com/api/](https://cn.jollytoday.com/api/) · 凭证在[用户中心](https://cn.jollytoday.com/center/)查看。
+
+本仓库**不是**可运行的去字幕算法源码，而是给 Cursor / Claude / Codex / 智谱清言 / 扣子 / Dify 用的接入说明和插件。
 
 当前仓库主要提供一个 Agent Skill：
 
@@ -13,6 +15,7 @@ skills/ghostcut-api-guide/
 ## 目录结构
 
 ```text
+plugins/                      # 清言 / 扣子 / Dify / OpenAPI
 skills/
 └── ghostcut-api-guide/
     ├── SKILL.md
@@ -62,6 +65,19 @@ https://github.com/zhaoli-ai/GhostCut-ai/blob/main/skills.md
 ```
 
 安装、更新、指定 Agent 和手动复制说明都维护在 `skills.md`。
+
+国内网络访问 GitHub raw 不稳定时，把同一份 `skills.md` 发给 Agent，或等 Gitee 官方镜像上线后改用 Gitee 地址安装。
+
+## 国内 Agent 插件
+
+面向智谱清言、扣子、Dify、通义百炼的导入文件在 [`plugins/`](./plugins/)：
+
+| 文件 | 用途 |
+| --- | --- |
+| [`plugins/openapi.yaml`](./plugins/openapi.yaml) | OpenAPI 3.0，扣子 / Dify / 百炼可导入 |
+| [`plugins/zhipu-qingyan.md`](./plugins/zhipu-qingyan.md) | 智谱清言智能体：名称、设定、推荐问、知识库 |
+| [`plugins/coze.md`](./plugins/coze.md) | 扣子 HTTP 插件与签名脚本 |
+| [`plugins/dify.md`](./plugins/dify.md) | Dify 自定义工具导入说明 |
 
 ## 快速上手
 
