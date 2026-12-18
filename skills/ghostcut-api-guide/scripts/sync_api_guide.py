@@ -74,7 +74,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--target",
-        default="skills/ghostcut-api-guide/references/api-guide",
+        default=Path(__file__).resolve().parents[1] / "references" / "api-guide",
         help="Skill snapshot api-guide directory.",
     )
     parser.add_argument("--check", action="store_true", help="Only check whether source and target differ.")

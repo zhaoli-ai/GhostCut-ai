@@ -13,7 +13,7 @@
    经典模式需要在 `wyVoiceParam.character_voices` 中配置目标语种音色，并使用 `wyTaskType=FULL`。公共声音可通过[公共音色查询接口](./32-public-voice-characters.md)获取音色角色 ID，并填入 `id_ve_voice_character`。情感克隆模式通过 `wyTaskType=VOICE_CLONE_PRO` 开启，不需要手动为角色选择音色。
 
 3. **创建语音翻译任务**
-   调用 `/v-w-c/gateway/ve/work/free`，传入视频 URL、源语言、目标语言、配音参数和可选字幕输入。默认传 `removeBgAudio=0` 保留原视频背景音，除非用户明确要求静音、去背景音乐或只保留 AI 语音/环境音。若原视频画面已有硬字幕，可在同一次请求中组合字幕擦除参数，不需要先单独创建字幕擦除任务。接口返回成功后，从 `body.dataList[0].id` 中获取作品 ID。
+   调用 `/v-w-c/gateway/ve/work/free`，传入视频 URL、源语言、目标语言、配音参数和可选字幕输入。建议传 `removeBgAudio=0` 保留背景音。若原视频已有硬字幕，可在同一次请求中组合字幕擦除参数。提交成功后，从 `body.dataList[0].id` 获取首个作品 ID。
 
 4. **查询任务状态**
    按[视频任务状态查询](./11-work-status-query.md)调用 `/v-w-c/gateway/ve/work/status`，传入作品 ID 列表 `idWorks`。处理成功后，响应中会返回 `processStatus` 和结果视频 URL。
@@ -31,11 +31,12 @@
 
 ```python
 import hashlib
+import os
 import json
 import requests
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -58,7 +59,10 @@ def api_post(path: str, payload: dict) -> dict:
         timeout=30,
     )
     response.raise_for_status()
-    return response.json()
+    data = response.json()
+    if data.get("code") != 1000:
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
+    return data
 ```
 
 ### 2. 创建语音翻译任务
@@ -116,7 +120,7 @@ print(f"任务创建成功，Work ID: {work_id}")
 | `lang` | `string` | 是 | 目标语言，需要翻译成的语种代码，例如英文传 `en`。 |
 | `wyTaskType` | `string` | 是 | 语音任务处理类型。常用 `FULL` 表示 ASR 提取、翻译、AI 新配音完整处理。 |
 | `wyNeedText` | `number` | 是 | 新字幕展示开关。`0`：不把译后字幕合成到画面中；`1`：开启新字幕画面合成。 |
-| `removeBgAudio` | `number` | 否 | 背景音处理策略。默认优先传 `0` 保留原视频背景音；`1`：全局静音，仅保留新 AI 语音；`2`：去除音乐旋律，仅保留环境效果音。只有用户明确要求静音、去 BGM、不要原声或只保留 AI 语音/环境音时，才改用 `1` 或 `2`。 |
+| `removeBgAudio` | `number` | 否 | 原视频音轨处理方式。`0`：保留背景音（推荐）；`1`：原音轨静音，仅保留新配音；`2`：去除背景音乐，保留环境效果音。 |
 | `wyVoiceParam` | `string` | 是 | JSON 字符串，配置角色配音和字幕样式。 |
 | `extraOptions` | `string` | 否 | JSON 字符串，配置外挂字幕、音画对齐、OCR 调优、精准时间轴等。 |
 
@@ -268,6 +272,8 @@ task_payload = {
 
 `extraOptions` 主要用于外挂开发者自有字幕、控制音画对齐、调整 OCR 识别策略，或精准注入台词时间轴。
 
+以下示例使用自有原文和译文 SRT。示例展示的是 `extraOptions` 序列化前的对象。
+
 ```json
 {
   "subtitle_format": ".vtt",
@@ -283,7 +289,14 @@ task_payload = {
   "customer_input_srt": {
     "source": "https://example.com/source.srt",
     "translation": "https://example.com/trans.srt"
-  },
+  }
+}
+```
+
+若要直接指定逐句时间轴，可改用下面的 `extraOptions`：
+
+```json
+{
   "customer_input": {
     "content": [
       {
@@ -336,12 +349,13 @@ task_payload = {
 
 ```python
 import hashlib
+import os
 import json
 import time
 import requests
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -364,7 +378,10 @@ def api_post(path: str, payload: dict) -> dict:
         timeout=30,
     )
     response.raise_for_status()
-    return response.json()
+    data = response.json()
+    if data.get("code") != 1000:
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
+    return data
 
 
 wy_voice_param = {
@@ -424,21 +441,18 @@ while True:
     time.sleep(300)
 ```
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户要“翻译视频并重新配音”“视频语音翻译”“译制视频”时，优先使用本功能。
 - 本功能为异步任务；生产接入推荐使用 `callback` 接收结果，轮询作为查询和补偿兜底。
-- 默认经典模式完整配音链路使用 `needWanyin=1`、`wyTaskType=FULL`、`removeBgAudio=0`，并配置 `sourceLang`、`lang`、`wyVoiceParam.character_voices`；优先保留原视频背景音。
-- 不要默认传 `removeBgAudio=1`。只有用户明确要求静音、去掉原声、不要背景音、只保留 AI 语音时才传 `1`；用户要求去 BGM 或只保留环境效果音时传 `2`。
-- 如果用户只要配音不要画面字幕，传 `wyNeedText=0`，`wyVoiceParam` 可以只包含 `character_voices`。
-- 如果用户既要配音又要压制译后字幕，传 `wyNeedText=1`，`wyVoiceParam` 同时包含 `character_voices` 和 `font_param`。
-- 用户要做视频语音翻译、译制或重新配音，且原视频画面已有硬字幕时，应主动提示建议同时擦除原字幕，避免结果视频中同时出现原字幕和译后字幕。
+- 经典配音使用 `needWanyin=1` 和 `wyTaskType=FULL`，配置 `sourceLang`、`lang` 和 `wyVoiceParam.character_voices`。推荐传 `removeBgAudio=0` 保留背景音。
+- 只配音时传 `wyNeedText=0`；同时压制译文字幕时传 `wyNeedText=1` 并配置 `wyVoiceParam.font_param`。经典模式需要 `character_voices`，情感克隆模式不传该字段。
+- 如果画面已有硬字幕，建议同时擦除原字幕，避免两套字幕重叠。
 - 语音翻译 + 字幕擦除使用同一次 `/v-w-c/gateway/ve/work/free` 创建任务，不要默认拆成两次处理。
 - 组合任务时，把字幕擦除参数 `needChineseOcclude`、`videoInpaintLang`、`videoInpaintMasks` 与语音翻译参数放在同一个请求体中。
 - 如果同时需要 `extra_video_translate_config` 和 `extra_inpaint_config`，必须合并到同一个 `extraOptions` JSON 字符串里，不要互相覆盖。
-- 如果用户没有说明原字幕位置，应先询问字幕区域，或按竖版/横版常用字幕区给出可调整的默认遮罩框。
-- 如果用户提供了原文/译文 SRT，放到 `extraOptions.customer_input_srt`；同时传 `source` 和 `translation` 时，系统会跳过翻译。
-- 如果用户提供逐句时间轴，放到 `extraOptions.customer_input.content`，并确保 `character` 与 `wyVoiceParam.character_voices` 对应。
+- 按原字幕的实际位置设置擦除框，提交前检查是否覆盖字幕区域。
+- 自有 SRT 链接放在 `extraOptions.customer_input_srt`；同时传 `source` 和 `translation` 时，系统会跳过翻译。
+- 自定义逐句时间轴放入 `extraOptions.customer_input.content`。经典模式下，`character` 应与 `wyVoiceParam.character_voices` 中的角色对应。
 - 经典模式需要手动选择角色音色；`voice_type=TTS` 表示经典基础或经典高级音色，`voice_type=CLONE` 表示超真实音色。
 - 情感克隆模式通过 `wyTaskType=VOICE_CLONE_PRO` 区分，不要把 `voice_type=CLONE` 当作情感克隆模式。
 - 查询结果时优先读取 `videoUrl` 获取完成后的视频；如需独立字幕文件，再检查接口返回中的字幕 URL 字段。
@@ -448,7 +462,7 @@ while True:
 - [API 总览](./00-api-overview.md)：查看功能选择入口和主要调用流程。
 - [API 凭证与签名](./02-auth-and-sign.md)：查看公共签名规则和常见鉴权错误。
 - [文件上传](./10-file-upload.md)：本地视频或本地 SRT 需要先上传并获得临时 URL。
-- [公共音色查询接口](./32-public-voice-characters.md)：没有指定音色 ID 时，先查询公共音色并获取 `id_ve_voice_character`。
+- [公共音色查询接口](./32-public-voice-characters.md)：为经典配音选择音色并获取 `id_ve_voice_character`。
 - [视频去字幕](./21-erase-video-subtitle.md)：需要擦除原视频硬字幕、文字或固定区域时查看。
 - [字幕 mask 补充说明](./22-inpaint-masks-supplement.md)：查看擦除模型版本、字幕区域坐标和 `videoInpaintMasks` 规则。
 - [字幕样式和字体配置补充](./26-subtitle-style-and-fonts.md)：配置译后字幕的字体、描边、阴影和背景。

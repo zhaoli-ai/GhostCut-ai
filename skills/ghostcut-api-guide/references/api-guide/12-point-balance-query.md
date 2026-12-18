@@ -4,7 +4,7 @@
 
 ## 什么时候调用
 
-当用户想了解账户余额、点卡余额、可用点数、商户剩余点数，或在提交处理任务前确认是否还有可用点卡时，调用本文接口。
+提交处理任务前，可通过本接口查询当前 `AppKey` 对应商户的可用点数。
 
 ## 接口
 
@@ -35,7 +35,7 @@ AppSign: <generated_app_sign>
 
 ## 响应读取
 
-接口成功时，外层通常返回 `code=1000`，点卡资产列表位于 `body.pointAssets`。
+当 `code == 1000` 时，读取 `body.pointAssets` 获取点卡资产列表。
 
 示例响应结构：
 
@@ -44,28 +44,18 @@ AppSign: <generated_app_sign>
   "body": {
     "pointAssets": [
       {
-        "id": 2209040,
-        "company": "A-00b4943646344cfc",
-        "uid": "00b4943646344cfcb0be3759800b2cba",
-        "ctime": 1782836374297,
-        "lutime": 1782836374297,
-        "pointAmount": 3.0,
-        "pointBalance": 3.0,
-        "expireTime": 1785428374292,
+        "id": 100001,
+        "pointAmount": 100.0,
+        "pointBalance": 80.0,
         "orderNo": "",
-        "remark": "邀请用户~获得奖励点卡"
+        "remark": "示例点卡"
       },
       {
-        "id": 1308671,
-        "company": "A-00b4943646344cfc",
-        "uid": "00b4943646344cfcb0be3759800b2cba",
-        "ctime": 1717640417453,
-        "lutime": 1782808236584,
-        "pointAmount": 1000000.0,
-        "pointBalance": 651768.8,
-        "expireTime": 1843006817450,
+        "id": 100002,
+        "pointAmount": 500.0,
+        "pointBalance": 500.0,
         "orderNo": "",
-        "remark": "赠送点卡"
+        "remark": "示例赠送点卡"
       }
     ]
   },
@@ -85,12 +75,12 @@ AppSign: <generated_app_sign>
 | `expireTime` | 过期时间，通常为毫秒时间戳。 |
 | `remark` | 点卡来源或备注。 |
 | `ctime` / `lutime` | 创建时间和最后更新时间，通常为毫秒时间戳。 |
-| `uid` / `company` | 用户和商户标识。 |
+| `uid` / `company` | 用户和商户标识。接口可能返回，但查询余额和计算总余额时通常不需要使用。 |
 | `count` | 返回的点卡资产数量。 |
 
 响应中还可能包含 `activityNumber`、`idZlPointPackage`、`isCdKey`、`orderNo` 等点卡资产元数据；查询余额时通常不需要参与计算。
 
-如果只需要展示总余额，可对所有 `pointAssets[].pointBalance` 求和。
+将 `pointAssets` 中每条记录的 `pointBalance` 相加即可得到总余额。上例为 `80 + 500 = 580` 点。
 
 ## Python 查询示例
 
@@ -100,13 +90,16 @@ AppSign: <generated_app_sign>
 python scripts/ghostcut_api.py point-balance
 ```
 
+命令默认输出 `summary.totalPointBalance`（总余额）和 `summary.assetCount`（有效点卡数量）。完整响应可能包含账户标识，仅在本地确需核对明细时使用 `--raw`。
+
 ```python
 import hashlib
+import os
 import json
 import requests
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -129,7 +122,10 @@ def api_post(path: str, payload: dict) -> dict:
         timeout=30,
     )
     response.raise_for_status()
-    return response.json()
+    data = response.json()
+    if data.get("code") != 1000:
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
+    return data
 
 
 def query_point_balance() -> dict:
@@ -144,8 +140,6 @@ def query_point_balance() -> dict:
     return {
         "total_balance": total_balance,
         "asset_count": len(assets),
-        "assets": assets,
-        "raw": result,
     }
 
 
@@ -155,9 +149,8 @@ if __name__ == "__main__":
     print(f"有效点卡数量: {balance['asset_count']}")
 ```
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户问账户余额、点卡余额、可用点数、剩余点数、商户余额时，调用本文接口。
 - 请求体中的 `notZero` 和 `isValid` 都固定传 `true`。
 - 本接口不创建处理任务，不返回 `work_id`，也不需要查 `/work/status`。
 - 外层 `code=1000` 表示查询请求成功；余额数据读取 `body.pointAssets[].pointBalance`。

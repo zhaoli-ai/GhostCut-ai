@@ -1,10 +1,10 @@
 # 视频任务状态查询
 
-> 本文说明普通单视频任务如何调用 `/v-w-c/gateway/ve/work/status` 查询处理状态和结果 URL。状态枚举、错误码和失败排查见[视频处理状态枚举](./14-video-process-status.md)。
+> 本文说明普通单视频和译制出海任务如何调用 `/v-w-c/gateway/ve/work/status` 查询作品状态和结果 URL。作品 ID 传 `idWorks`，`task/list.body[].id` 传 `idProjects`。状态枚举、错误码和失败排查见[视频处理状态枚举](./14-video-process-status.md)。
 
 ## 适用范围
 
-本文适用于普通单视频处理能力，也就是创建任务后从 `body.dataList[].id` 拿到作品 ID 的功能。异步任务、轮询和 `callback` 的通用说明见[异步任务、轮询和回调机制](./15-async-and-callbacks.md)：
+普通单视频处理能力在创建任务后从 `body.dataList[].id` 拿到作品 ID。常见功能如下；异步任务、轮询和 `callback` 的通用说明见[异步任务、轮询和回调机制](./15-async-and-callbacks.md)：
 
 | 功能 | 创建任务文档 | 成功后常读字段 |
 | --- | --- | --- |
@@ -15,7 +15,7 @@
 | 背景音乐去除/分离 | [背景音乐去除/分离](./30-background-music-separation.md) | `videoUrl` |
 | 视频语音翻译与重新配音 | [视频语音翻译与重新配音](./31-video-voice-translation.md) | `videoUrl`，必要时再读取字幕 URL |
 
-本文的签名方式、请求体格式和响应读取逻辑，也可用于译制出海场景下继续查询作品详情。常规译制出海任务应先通过 `task/list` 获取任务 ID，再按本文方式调用 `/work/status`；[多作品合并](./64-series-video-merge.md)是例外，其创建响应 `body` 直接返回合并后作品 ID，可直接传入 `idWorks`。
+译制出海任务也使用本接口查询作品详情。先通过 `task/list` 获取 `body[].id`，放入 `idProjects` 查询该任务下的作品；已经持有作品 ID 时，放入 `idWorks` 查询。
 
 译制出海任务串联流程中，如果后续任务需要填写 `workDto.materialWorkIds`，应使用本接口响应里的作品 ID，精确路径是 `body.content[].id`；单视频结果通常读取 `body.content[0].id`。
 
@@ -28,7 +28,7 @@ AppKey: <your_app_key>
 AppSign: <generated_app_sign>
 ```
 
-请求体：
+按作品 ID 查询：
 
 ```json
 {
@@ -36,11 +36,22 @@ AppSign: <generated_app_sign>
 }
 ```
 
+按 `task/list.body[].id` 查询任务下的作品：
+
+```json
+{
+  "idProjects": [10001]
+}
+```
+
 字段说明：
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `idWorks` | `string[]` / `number[]` | 查询 ID 列表。普通单视频任务中通常传作品 ID；常规译制出海任务通常先传 `task/list` 返回的任务 ID；多作品合并直接传创建响应 `body` 中的作品 ID。 |
+| `idWorks` | `string[]` / `number[]` | 作品 ID 列表。只传作品 ID，不要传 `task/list.body[].id`。 |
+| `idProjects` | `string[]` / `number[]` | 任务 ID 列表，来自 `task/list.body[].id`，用于查询任务下的作品。 |
+
+按持有的 ID 类型选择对应字段；不要因为 ID 都是数字就混用。`idProjects` 不是剧集 ID `idSeries`。
 
 签名规则和 `api_post` 封装方式见 [API 凭证与签名](./02-auth-and-sign.md)。
 
@@ -77,6 +88,8 @@ status = content["processStatus"]
 
 如果本接口用于译制出海后续串联任务，`body.content[].id` 是作品 ID，可填入后续请求的 `workDto.materialWorkIds`。不要把 `task/list` 的 `body[].id` 直接填入 `materialWorkIds`，那个字段是任务 ID。
 
+按 `idProjects` 查询时，应遍历本次返回的 `body.content[]`，逐个判断作品状态；不要只读取第一项就视为整个任务的结果。
+
 ## 状态判断
 
 | 判断 | 含义 | 下一步 |
@@ -91,11 +104,12 @@ status = content["processStatus"]
 
 ```python
 import hashlib
+import os
 import json
 import requests
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -118,7 +132,10 @@ def api_post(path: str, payload: dict) -> dict:
         timeout=30,
     )
     response.raise_for_status()
-    return response.json()
+    data = response.json()
+    if data.get("code") != 1000:
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
+    return data
 
 
 def query_work_status(work_id: str) -> dict:
@@ -152,6 +169,20 @@ def query_work_status(work_id: str) -> dict:
     }
 ```
 
+按任务 ID 查询作品列表（复用上面的 `api_post`）：
+
+```python
+def query_project_works(task_id: int) -> list[dict]:
+    result = api_post("/v-w-c/gateway/ve/work/status", {
+        "idProjects": [task_id]
+    })
+    return result["body"]["content"]
+
+
+for work in query_project_works(10001):
+    print(work["id"], work["processStatus"], work.get("videoUrl"))
+```
+
 ## 轮询建议
 
 - 创建任务接口返回作品 ID 后，可调用本文接口查询最终状态。
@@ -160,14 +191,14 @@ def query_work_status(work_id: str) -> dict:
 - 批量传多个 `idWorks` 时，应优先根据响应项中的作品 ID 匹配结果；如果响应项没有返回 ID，再结合调用方保存的请求顺序谨慎处理。
 - 查询到 `processStatus > 1` 后，不要继续无意义轮询，应根据[视频处理状态枚举](./14-video-process-status.md)判断是否修复输入、重试或联系 GhostCut。
 
-## Agent 决策规则
+## 接入注意事项
 
 - 看到普通单视频任务创建成功后，必须继续查 `/work/status`，不要把创建接口的 `code=1000` 当作最终成功。
 - 创建接口常见作品 ID 路径是 `body.dataList[0].id`；查询接口常见状态路径是 `body.content[0].processStatus`。
 - 译制出海场景中，`/work/status` 返回的作品 ID 路径是 `body.content[].id`；单视频结果常读 `body.content[0].id`，这个值才可用于后续 `workDto.materialWorkIds`。
 - 视频去字幕、字幕压制、背景音乐分离、视频语音翻译成功后通常读取 `videoUrl`。
 - OCR/ASR 字幕提取成功后通常读取 `srcSrtUrl` / `tgtSrtUrl`，不要等待处理后视频。
-- 常规译制出海任务应先查[译制出海任务查询](./53-series-edit-task-list.md)拿到任务 ID；多作品合并直接使用创建响应 `body` 中的作品 ID。两种情况最终都按本文方式调用 `/work/status`。
+- 译制出海任务可先查[译制出海任务查询](./53-series-edit-task-list.md)，把 `body[].id` 传入 `idProjects`；已知作品 ID 时传入 `idWorks`。两者均调用 `/work/status`，不要混用查询字段。
 
 ## 相关文档
 

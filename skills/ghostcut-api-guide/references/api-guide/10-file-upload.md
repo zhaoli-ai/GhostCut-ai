@@ -1,17 +1,13 @@
 ---
 title: "GhostCut 本地文件上传 API"
-description: "面向 Agent 的 GhostCut 本地 SRT、图片、视频上传调用说明。用于把本地文件上传到 GhostCut OSS，并获得可传给其他 GhostCut API 的临时 URL。"
+description: "GhostCut 本地 SRT、图片、视频上传说明。用于把本地文件上传到 GhostCut OSS，并获得可传给其他 GhostCut API 的临时 URL。"
 ---
 
 # GhostCut 本地文件上传 API
 
-本文档面向 Agent 或自动化调用程序。目标是让模型在只有本地文件时，能够先上传文件，获得临时公网 URL，再把该 URL 传给 GhostCut 的其他处理接口。
+本地视频、图片或 SRT 文件需先上传，取得后续处理接口可访问的素材 URL。上传剧集视频或字幕时，还需保存返回的素材 ID。
 
-## 什么时候调用
-
-当用户要处理的素材是本地文件，而后续 GhostCut API 需要一个可访问的 URL 时，先调用本上传流程。
-
-支持上传：
+## 支持的文件类型
 
 - 图片：`materialFileType=image`
 - 视频：`materialFileType=video`
@@ -20,7 +16,9 @@ description: "面向 Agent 的 GhostCut 本地 SRT、图片、视频上传调用
 - 译制出海项目字幕素材：`materialFileType=srt_series`
 - 替换译制出海项目中的视频素材：`materialFileType=video_series_replace`
 
-临时 URL 不保证长期有效。通常会员过期时有效期约 14 天，会员未过期时有效期约 30 天。获得 URL 后应尽快传给 GhostCut 的后续处理接口，不应把该接口当作通用网盘使用。
+上传凭证用于向存储服务上传文件，`expireSeconds` 指定凭证有效期，不能用来推算素材 URL 的可访问时长。上传成功后请尽快提交处理任务，并自行保留原文件。
+
+使用 `ghostcut_api.py upload` 时，从 `upload.url` 读取素材地址，`upload.key` 是删除时使用的存储对象名。项目上传返回素材 ID 时，可从 `upload.idMaterialVideo` 或 `upload.idMaterialSrt` 读取。
 
 ## 调用总流程
 
@@ -218,10 +216,10 @@ POST https://api.zhaoli.com/v-w-c/gateway/ve/file/upload/policy/apply
 }
 ```
 
-模型调用时应检查：
+上传前请检查：
 
 - `code == 1000`
-- `body.host` 存在
+- `body.host` 是有效的 HTTPS 上传地址
 - `body.dir` 存在
 - `body.urlPrefix` 存在
 - `body.policy`、`body.signature`、`body.accessid`、`body.base64CallbackBody` 存在
@@ -257,6 +255,8 @@ Content-Type: multipart/form-data
 
 - HTTP 请求成功。
 - 响应体为 `{"Status":"OK"}`。
+
+这里的 HTTP 状态和 `success_action_status` 是 OSS 上传协议的判断条件，不是 GhostCut 网关响应体的业务成功码。GhostCut 网关接口仍需检查 `code == 1000`。
 
 上传成功后：
 
@@ -319,7 +319,7 @@ POST https://api.zhaoli.com/v-w-c/gateway/ve/file/remove
 
 ```json
 {
-  "key": "ve_material_video/A-54de6d3682c44c8a/9c33a4254ec449e2bffd8633b52ee6f6/1739794241470.mp4"
+  "key": "ve_material_video/A-xxx/uuid/input.mp4"
 }
 ```
 
@@ -331,7 +331,7 @@ POST https://api.zhaoli.com/v-w-c/gateway/ve/file/remove
   "code": 1000,
   "count": 0,
   "msg": "success",
-  "trace": "bb44e9ba17444bd09d0ec9434798ff34"
+  "trace": "trace-id"
 }
 ```
 
@@ -366,21 +366,22 @@ if server_md5 and server_md5 != local_md5:
 
 ## Python 完整示例
 
-该示例完成普通本地文件上传，并返回临时 URL 和删除用的 key。
+该示例完成普通本地文件上传，并返回临时 URL 和删除用的 key。与 CLI 一致，默认使用 UUID 加原文件扩展名作为上传对象名，避免中文文件名进入 URL。自定义 `filename` 必须以 ASCII 字母或数字开头，且只能包含字母、数字、点、下划线和连字符；本地文件名不受此工具约束。
 
 ```python
 import base64
 import hashlib
 import json
 import os
+import re
 import uuid
 from typing import Any
-
+from urllib.parse import urlsplit
 import requests
 
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -407,11 +408,14 @@ def ghostcut_post(path: str, payload: dict[str, Any]) -> dict[str, Any]:
         headers=headers,
         data=body_str.encode("utf-8"),
         timeout=30,
+        allow_redirects=False,
     )
+    if 300 <= response.status_code < 400:
+        raise RuntimeError("网关返回重定向，已停止请求")
     response.raise_for_status()
     data = response.json()
     if data.get("code") != 1000:
-        raise RuntimeError(f"GhostCut API failed: {data}")
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
     return data
 
 
@@ -432,8 +436,13 @@ def apply_upload_policy(material_file_type: str = "image") -> dict[str, Any]:
 
 def upload_with_policy(local_file_path: str, policy_body: dict[str, Any], filename: str | None = None) -> dict[str, str]:
     if filename is None:
-        filename = os.path.basename(local_file_path)
+        filename = uuid.uuid4().hex + os.path.splitext(local_file_path)[1].lower()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", filename):
+        raise ValueError("Upload filename must start with an ASCII letter or digit and contain only letters, digits, '.', '_' or '-'.")
 
+    host = urlsplit(policy_body["host"])
+    if host.scheme != "https" or not host.hostname or host.username or host.password:
+        raise ValueError("无效的 HTTPS 上传地址")
     key = policy_body["dir"] + filename
 
     form_data = {
@@ -447,11 +456,21 @@ def upload_with_policy(local_file_path: str, policy_body: dict[str, Any], filena
 
     with open(local_file_path, "rb") as f:
         files = {"file": (filename, f)}
-        response = requests.post(policy_body["host"], data=form_data, files=files, timeout=120)
+        response = requests.post(
+            policy_body["host"], data=form_data, files=files, timeout=120, allow_redirects=False
+        )
 
+    if 300 <= response.status_code < 400:
+        raise RuntimeError("上传地址返回重定向，已停止上传")
     response.raise_for_status()
-    if response.text.strip() != '{"Status":"OK"}':
-        raise RuntimeError(f"OSS upload failed: {response.text}")
+    try:
+        upload_status = response.json()
+    except ValueError as exc:
+        raise RuntimeError(
+            f"OSS upload returned invalid JSON (HTTP {response.status_code})."
+        ) from exc
+    if not isinstance(upload_status, dict) or upload_status.get("Status") != "OK":
+        raise RuntimeError(f"OSS upload failed (HTTP {response.status_code}).")
 
     server_md5 = response.headers.get("Content-MD5")
     if server_md5 and server_md5 != file_base64_md5(local_file_path):
@@ -551,16 +570,14 @@ deleted_count = remove_uploaded_file("ve_material_video/A-xxx/uuid/input.mp4")
 print(deleted_count)
 ```
 
-## Agent 决策规则
+## 接入注意事项
 
-- 如果用户提供的是本地路径，且目标 GhostCut 功能需要 URL，先走本文件上传流程。
-- 如果用户没有指定 `materialFileType`，根据扩展名推断：图片用 `image`，视频用 `video`，`.srt` 用 `srt`。
-- 如果用户明确说是“译制出海”“剧集素材”“项目字幕”，不要使用普通 `video` 或 `srt`，应使用 `video_series` 或 `srt_series`。
-- 用户问视频素材状态、上传状态、转码状态，或普通上传 / 译制出海上传后的 `processStatus` 时，使用本文“视频素材状态枚举”；不要套用 `/work/status` 的作品处理状态表。
+- 普通上传按文件类型选择 `materialFileType`：图片用 `image`，视频用 `video`，SRT 用 `srt`。译制出海项目使用 `video_series` 或 `srt_series`。
+- 普通上传和译制出海上传的素材预处理状态都查本文“视频素材状态枚举”。`/work/status` 的状态表仅用于作品。
 - 上传字幕到译制出海项目前，必须先有 `idMaterialVideo`。
 - OSS 上传接口不要加 `AppKey`、`AppSign`；只有 GhostCut 业务接口需要签名。
-- 对外返回给后续接口的是 `urlPrefix + filename`，删除接口使用的是 `dir + filename`。
-- 如果上传失败、`code != 1000`、响应不是 `{"Status":"OK"}` 或 MD5 不一致，应停止后续处理并报告错误。
+- 提交处理任务时使用素材 URL（`urlPrefix + filename`），删除文件时使用存储对象名（`dir + filename`）。
+- GhostCut 网关响应必须满足 `code == 1000`；OSS 上传响应应解析 JSON 并检查 `Status == "OK"`，不要比较 JSON 原始字符串。上传失败、业务失败、响应格式错误或 MD5 不一致时，应停止后续处理并报告错误。
 
 ## 相关文档
 

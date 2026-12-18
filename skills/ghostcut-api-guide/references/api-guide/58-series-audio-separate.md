@@ -1,6 +1,6 @@
 # 译制出海音频分离
 
-> 音频分离用于在译制出海项目中去除背景音乐，处理结果是去 BGM 后的视频。当前已确认任务参数为 `removeBgAudio=2`。可基于原视频，也可基于字幕擦除后的结果视频。
+> 在译制出海项目中，设置 `removeBgAudio=2` 可去除背景音乐，输出处理后的视频。输入可以是原视频，也可以是已擦除字幕的作品。
 
 ## 接口信息
 
@@ -75,12 +75,13 @@ Python 调用示例：
 
 ```python
 import hashlib
+import os
 import json
 import requests
 
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -105,7 +106,7 @@ def api_post(path: str, payload: dict) -> dict:
     response.raise_for_status()
     data = response.json()
     if data.get("code") != 1000:
-        raise RuntimeError(f"GhostCut API failed: {data}")
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
     return data
 
 
@@ -140,7 +141,7 @@ result = api_post(
     "/v-w-c/gateway/ve/series/edit/task/audio/separate",
     payload,
 )
-print(json.dumps(result, ensure_ascii=False, indent=2))
+print({"code": result.get("code"), "trace": result.get("trace")})
 ```
 
 ## 去文字后视频音频分离
@@ -155,7 +156,7 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
 }
 ```
 
-`materialWorkIds` 用于复用已有作品结果，不是视频素材 ID 或字幕擦除任务 ID。先通过 [任务查询](./53-series-edit-task-list.md) 的 `task/list` 查询前一步任务结果，找到对应的最新字幕擦除任务，读取 `body[].id` 作为任务 ID；再按[视频任务状态查询](./11-work-status-query.md)的方式调用 `/work/status` 查询该任务下的作品详情，从响应的 `body.content[].id` 读取作品 ID，并填入 `workDto.materialWorkIds`。
+`materialWorkIds` 用于复用已有作品结果，不是视频素材 ID 或字幕擦除任务 ID。先通过 [任务查询](./53-series-edit-task-list.md) 的 `task/list` 查询前一步任务结果，找到对应的最新字幕擦除任务，读取 `body[].id` 作为任务 ID；再将它传入[视频任务状态查询](./11-work-status-query.md)的 `idProjects`，从响应的 `body.content[].id` 读取作品 ID，并填入 `workDto.materialWorkIds`。
 
 ## 相关文档
 
@@ -166,9 +167,9 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
 - [异步任务、轮询和回调机制](./15-async-and-callbacks.md)：查看 callback 回调格式、验签、重试、幂等和补偿轮询规则。
 - [项目与视频素材](./60-series-project-and-video-materials.md)：确认素材准备状态。
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户要“分离背景音乐”“去掉 BGM”或“生成去 BGM 后的视频”时，用本接口。
+- 本接口用于去除译制出海项目中剧集视频的背景音乐。
 - 本功能为异步任务；生产接入推荐传入 `callback` 接收结果，轮询作为查询和补偿兜底。
 - 音频分离固定传 `removeBgAudio=2`。
 - 本任务不需要字幕文本，传 `wyNeedText=0`。

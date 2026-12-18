@@ -2,7 +2,7 @@
 
 ## 编号规则
 
-- `00-20`：通用基础能力。
+- `00-20`：通用基础，含 `00-01` 入口文档。
 - `21-50`：视频 AI 处理能力。
 - `51-80`：译制出海模块。
 - `81-90`：图片 AI 处理能力。
@@ -11,15 +11,15 @@
 
 ## 入口文档
 
-- [API 总览](./00-api-overview.md)：概览 GhostCut API 能力，说明功能选择、公共流程和文档路由。
-- [5 分钟快速上手](./01-quickstart.md)：帮助新用户获取凭证、使用示例 payload 创建视频去文字任务，并查询结果。
+- [API 总览](./00-api-overview.md)：按处理目标选择接口，了解公共流程和常用参数。
+- [5 分钟快速上手](./01-quickstart.md)：获取凭证、提交视频去文字任务并查询结果。
 
 ## 通用基础
 
 - [API 凭证与签名](./02-auth-and-sign.md)：说明 `AppKey`、`AppSecret` 获取方式、`AppSign` 签名规则和常见鉴权错误。
 - [素材 URL 与格式要求](./03-media-requirements.md)：说明本地文件上传、视频格式、图片格式、URL 字符和批量数量等通用约束。
 - [文件上传](./10-file-upload.md)：将本地 SRT、图片或视频上传到 GhostCut，获取供后续 API 调用使用的临时 URL，并查看视频素材状态枚举。
-- [视频任务状态查询](./11-work-status-query.md)：使用 `/v-w-c/gateway/ve/work/status` 轮询普通单视频任务状态并读取结果 URL。
+- [视频任务状态查询](./11-work-status-query.md)：用 `idWorks` 查询作品，或用 `idProjects` 查询译制出海任务下的作品，并读取结果 URL。
 - [点卡余额查询](./12-point-balance-query.md)：查询当前 `AppKey` 对应商户的有效点卡余额。
 - [不同功能支持的语言列表](./13-language-support.md)：按功能整理源语言、目标语言和完整语言代码表。
 - [视频处理状态枚举](./14-video-process-status.md)：说明 `processStatus` 状态值、公共错误码和失败排查建议。
@@ -27,7 +27,7 @@
 
 ## 视频 AI 处理
 
-默认路由：用户未明确提到“译制出海”、短剧/AI 剧出海、剧集、项目级素材、批量剧集处理、`idSeries` 或 `idMaterialVideo` 时，普通视频翻译、配音、电商短视频本地化、多语言字幕、字幕擦除和字幕压制优先使用本组视频 AI 处理文档，不主动推荐译制出海模块。
+适用于电商短视频、普通视频翻译配音、多语言字幕、字幕擦除和压制等场景。
 
 - [视频去字幕](./21-erase-video-subtitle.md)：移除字幕、文字、logo 或其他不需要的区域。
 - [字幕 mask 补充说明](./22-inpaint-masks-supplement.md)：说明擦除模型差异、遮罩框类型、时间字段和相对坐标规则。
@@ -46,8 +46,9 @@
 
 ## 译制出海
 
-适用边界：译制出海模块通常用于短剧出海、AI 剧出海、剧集/项目级素材管理和批量剧集处理。只有用户明确提到“译制出海”、短剧/AI 剧出海、剧集、项目级素材、批量剧集处理、`idSeries` 或 `idMaterialVideo` 时，才优先推荐本模块。
+适用于短剧、AI 剧出海等需要管理剧集、分集素材或批量制作成片的项目。
 
+- [译制出海工作流](./66-series-workflows.md)：面向端到端剧集处理，使用 `flowId=44` 创建字幕剧，使用 `flowId=47` 创建配音剧，并通过 `flowRunId` 查询最终作品。
 - [译制出海剪辑 API 模块](./51-series-overview.md)：剧集/项目级批量任务接口入口，覆盖字幕提取、字幕擦除、AI 配音、字幕压制和音频分离。
 - [译制出海通用任务结构](./52-series-edit-common-task-structure.md)：通用请求结构、字段来源和 Python 提交通用模板。
 - [译制出海任务查询](./53-series-edit-task-list.md)：查询译制出海任务列表和处理进度。
@@ -66,8 +67,8 @@
 
 ## 参考附录
 
-暂无独立参考附录。通用语言、状态和错误码已归入“通用基础”。
+[语言代码](./13-language-support.md) · [视频处理状态和错误码](./14-video-process-status.md) · [视频素材状态](./10-file-upload.md#视频素材状态枚举)
 
 ## 维护资料
 
-- [Cursor 配置](./99-cursor.md)：配置 Cursor 以辅助文档编写流程。
+[安装与更新](https://github.com/zhaoli-ai/GhostCut-ai/blob/main/skills.md) · [反馈问题](https://github.com/zhaoli-ai/GhostCut-ai/issues)

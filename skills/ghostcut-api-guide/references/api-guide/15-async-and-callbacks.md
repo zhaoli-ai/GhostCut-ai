@@ -1,6 +1,6 @@
 # 异步任务、轮询和回调机制
 
-> GhostCut 视频和图片处理接口均为异步任务。创建接口成功只表示任务已经提交或进入队列，不代表处理已经完成；调用方需要通过轮询或 `callback` 获取最终状态和结果，并按回调验签、重试和幂等规则处理重复推送。
+> 视频和图片处理任务采用异步方式执行。提交成功后，优先通过接口支持的 `callback` 接收结果；也可以按任务类型查询进度和结果。
 
 ## 适用范围
 
@@ -10,7 +10,8 @@
 | --- | --- | --- | --- |
 | 普通单视频处理 | `POST /v-w-c/gateway/ve/work/status` | `body.content[].processStatus` | [视频任务状态查询](./11-work-status-query.md)、[视频处理状态枚举](./14-video-process-status.md) |
 | 图片 AI 处理 | `POST /v-w-c/gateway/ve/image/translate/query` | `body.status` | [AI 图片处理](./81-image-processing.md) |
-| 译制出海任务 | `POST /v-w-c/gateway/ve/series/edit/task/list`；必要时再查 `/work/status` | `successWorkCount`、`errorWorkCount`、`processingWorkCount`；作品详情使用 `processStatus` | [译制出海任务查询](./53-series-edit-task-list.md) |
+| 译制出海原子任务 | `POST /v-w-c/gateway/ve/series/edit/task/list`；必要时再查 `/work/status` | `successWorkCount`、`errorWorkCount`、`processingWorkCount`；作品详情使用 `processStatus` | [译制出海任务查询](./53-series-edit-task-list.md) |
+| 译制出海工作流 | `POST /v-w-c/gateway/ve/flow/production/detail`；完成后再查 `/work/status` | `body.overallStatus`；节点产物使用 `finalStatus` | [译制出海工作流](./66-series-workflows.md) |
 
 ## 异步任务模型
 
@@ -19,9 +20,10 @@
 | ID | 含义 | 使用方式 |
 | --- | --- | --- |
 | `idProject` | 任务批次 ID。一次提交可包含多个视频 URL，这些视频可共享同一个 `idProject`。 | 用于识别同一批次或同一项目下的任务。 |
-| `id` / `idWorks` | 作品 ID。普通视频任务中，每个视频 URL 通常对应一个独立作品 ID。 | 查询普通视频任务结果时，把作品 ID 放入 `idWorks`。 |
+| `body.dataList[].id` | 普通视频创建接口返回的作品 ID。 | 按作品查询 `/work/status` 时，将作品 ID 放入 `idWorks`。 |
 | 图片任务 ID | 图片处理创建接口返回的 `body`。 | 查询图片任务时传给 `/image/translate/query` 的 `id` 字段。 |
-| `task/list.body[].id` | 译制出海任务 ID，也可理解为 project/task ID。 | 译制出海先用它查询任务或继续调用 `/work/status`。不要直接当作后续 `materialWorkIds`。 |
+| `task/list.body[].id` | 译制出海任务 ID。 | 查询 `task/list` 时传入 `ids`；查询 `/work/status` 时传入 `idProjects`。不要填入 `idWorks` 或后续 `materialWorkIds`。 |
+| `flowRunId` | 一次译制出海工作流运行实例的 ID。 | 查询 `/flow/production/detail`；不要填入 `idWorks`、`idProjects` 或后续 `materialWorkIds`。 |
 | `/work/status.body.content[].id` | `/work/status` 返回的作品 ID。 | 译制出海后续任务需要复用前序作品时，填入 `workDto.materialWorkIds`。 |
 
 外层接口返回业务 `code=1000` 只表示请求被接受或查询接口调用成功。任务最终是否成功，必须继续检查任务状态字段。
@@ -30,7 +32,7 @@
 
 视频任务以 `processStatus` 为准，完整枚举见[视频处理状态枚举](./14-video-process-status.md)。图片任务状态可通过枚举接口查询 `ImageTaskStatus`，图片接口常用状态读取方式见[AI 图片处理](./81-image-processing.md)。
 
-通用判断规则：
+下表只适用于视频作品的 `processStatus` 和图片任务的 `status`。译制出海的[任务列表](./53-series-edit-task-list.md)使用视频计数，[工作流](./66-series-workflows.md)使用 `overallStatus`。
 
 | 状态判断 | 含义 | 下一步 |
 | --- | --- | --- |
@@ -46,7 +48,7 @@
 2. 初始轮询间隔建议设为 300 秒；如果任务耗时较长，应逐步拉长间隔，避免高频请求。
 3. 普通视频任务优先使用 `idWorks` 精确查询单个作品状态，效率更高。
 4. 图片任务使用图片任务 ID 查询 `/image/translate/query`。
-5. 译制出海任务优先轮询 `task/list`；如果需要作品 ID、作品详情或播放地址，再用任务 ID 查询 `/work/status`。
+5. 译制出海原子任务先查询 `task/list`，再将任务 ID 传入 `/work/status` 的 `idProjects` 获取作品。工作流查询 `/flow/production/detail`，从 `video_translation` 节点取出成功的 `VE_WORK` 作品 ID，再用 `idWorks` 查询视频地址。
 6. 查询到成功或失败后停止轮询。失败后不要继续无意义轮询，应根据错误信息决定修复输入、重试或联系 GhostCut。
 
 补偿扫描或批量排查时，可在支持的查询接口中结合分页参数，以及 `createTimeGreaterThanOrEqualTo`、`createTimeLessThan` 等创建时间范围字段筛选任务。精确查询结果时，仍优先使用任务 ID 或作品 ID。
@@ -72,7 +74,7 @@
 | 请求体 | JSON |
 | 视频回调体 | 通常与 `/work/status` 响应中的 `body.content[]` 单项一致，不包含外层 `code`、`msg` 包装。 |
 | 图片回调体 | 以图片查询接口返回的任务结果结构为准，不应假设存在视频任务的 `body.content[]` 外层结构。 |
-| 成功响应 | 接入方返回 HTTP `200` 且响应内容非空；否则 GhostCut 会视为回调失败。 |
+| 成功响应 | 接入方返回 HTTP `200` 且响应内容非空；否则 GhostCut 会视为回调失败。这里的 HTTP `200` 是回调传输层响应要求，不是 GhostCut 网关响应体的业务成功码。 |
 
 视频任务成功回调示例：
 
@@ -125,7 +127,7 @@
 GhostCut 发起回调时，会在 HTTP Header 中附加签名：
 
 ```http
-Callback-Sign: 86376328b7a9dce9e5b1691aa660a8e0
+Callback-Sign: <signature>
 ```
 
 验签算法与 API 请求的 `AppSign` 规则一致，但签名输入必须使用收到的原始 HTTP Request Body：
@@ -146,6 +148,7 @@ Callback-Sign = md5(body_md5hex + AppSecret).hexdigest()
 
 ```python
 import hashlib
+import os
 import hmac
 
 
@@ -163,12 +166,13 @@ Flask 接收回调示例：
 
 ```python
 import hashlib
+import os
 import hmac
 
 from flask import Flask, request
 
 app = Flask(__name__)
-APP_SECRET = "your_app_secret"
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 
 
 def make_callback_sign(raw_body: bytes, app_secret: str) -> str:
@@ -220,14 +224,13 @@ def ghostcut_callback():
 - 对同一作品的重复回调，不要重复扣费、重复发通知或重复创建业务记录。
 - 如果重新合成导致结果 URL 变化，应按业务规则更新结果记录，而不是简单忽略所有后续成功回调。
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户提到异步任务、轮询、`callback`、回调验签、`Callback-Sign`、重试或幂等时，先读本文。
 - 创建任务接口返回业务 `code=1000` 后，不要把它当作最终处理成功。
 - 普通视频任务查询结果优先用 [视频任务状态查询](./11-work-status-query.md)，并按 [视频处理状态枚举](./14-video-process-status.md) 判断 `processStatus`。
 - 图片任务查询结果按 [AI 图片处理](./81-image-processing.md) 读取 `status` 和 `result`。
-- 译制出海任务先查 [译制出海任务查询](./53-series-edit-task-list.md)，需要作品详情时再查 `/work/status`。
-- 生成回调接收代码时，必须使用原始 HTTP Body 计算 `Callback-Sign`，不要用重新序列化后的 JSON。
+- 译制出海原子任务先查 [译制出海任务查询](./53-series-edit-task-list.md)，需要作品详情时再查 `/work/status`；工作流先保存 `flowRunId`，查 [译制出海工作流](./66-series-workflows.md) 的 `/flow/production/detail`。
+- 使用原始 HTTP 请求体计算 `Callback-Sign`，不要用重新序列化后的 JSON。
 - 生产集成推荐优先设计 `callback`、幂等落库和补偿轮询，避免只依赖单次网络推送；补偿轮询的初始间隔建议为 300 秒。
 
 ## 相关文档

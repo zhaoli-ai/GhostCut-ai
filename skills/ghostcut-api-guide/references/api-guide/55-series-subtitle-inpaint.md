@@ -23,7 +23,7 @@ gateway/ve/series/edit/task/subtitle/inpaint
 | --- | --- |
 | 项目和视频 | 已准备 `idSeries` 和 `items[].idMaterialVideo`，且视频素材已满足 `downloadStatus=1`、`processStatus=1`。 |
 | 擦除模式 | 基础全屏用 `needChineseOcclude=1`；框选、Lite、Pro 用 `needChineseOcclude=2` 并传 `videoInpaintMasks[]`。 |
-| 语言 | `videoInpaintLang` 按画面字幕语言传；Lite/Pro 通常传 `all`。 |
+| 语言 | 基础版按画面字幕语言选择 `videoInpaintLang`；高级版 Lite/Pro 仅支持 `all`。 |
 | 框选坐标 | `videoInpaintMasks[].region` 使用 `0` 到 `1` 的相对坐标，点序为左上、右上、右下、左下。 |
 | Pro 面积 | `advanced` 单框面积小于 `20%`；大框使用 `advanced_large_box` 且小于 `40%`。 |
 | 后续复用 | 若后续任务要基于擦除后视频，先查 `task/list` 再用 `/work/status` 取 `body.content[].id`，填入后续 `materialWorkIds`。 |
@@ -112,12 +112,13 @@ Python 调用示例：
 
 ```python
 import hashlib
+import os
 import json
 import requests
 
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -142,7 +143,7 @@ def api_post(path: str, payload: dict) -> dict:
     response.raise_for_status()
     data = response.json()
     if data.get("code") != 1000:
-        raise RuntimeError(f"GhostCut API failed: {data}")
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
     return data
 
 
@@ -186,7 +187,7 @@ result = api_post(
     "/v-w-c/gateway/ve/series/edit/task/subtitle/inpaint",
     payload,
 )
-print(json.dumps(result, ensure_ascii=False, indent=2))
+print({"code": result.get("code"), "trace": result.get("trace")})
 ```
 
 ## Pro 去字请求示例
@@ -267,7 +268,7 @@ Pro 去字和 Lite 去字请求结构相同，只把 `workDto.extraOptions.extra
 
 如果字幕擦除结果要继续用于字幕压制或音频分离，后续任务需要在 `workDto.materialWorkIds` 中传入去字后作品 ID。
 
-`materialWorkIds` 用于复用字幕擦除后的作品结果，不是字幕擦除任务 ID，也不是视频素材 ID。应先通过 [任务查询](./53-series-edit-task-list.md) 的 `task/list` 查询字幕擦除任务结果，拿到对应任务的 `body[].id`；这个字段是任务 ID。再按[视频任务状态查询](./11-work-status-query.md)的方式调用 `/work/status` 查询该任务下的作品详情，从响应的 `body.content[].id` 读取作品 ID，并填入后续任务的 `workDto.materialWorkIds`。
+`materialWorkIds` 用于复用字幕擦除后的作品结果，不是字幕擦除任务 ID，也不是视频素材 ID。应先通过 [任务查询](./53-series-edit-task-list.md) 的 `task/list` 查询字幕擦除任务结果，拿到对应任务的 `body[].id`；这个字段是任务 ID。再将它传入[视频任务状态查询](./11-work-status-query.md)的 `idProjects`，从响应的 `body.content[].id` 读取作品 ID，并填入后续任务的 `workDto.materialWorkIds`。
 
 ## 相关文档
 
@@ -280,15 +281,15 @@ Pro 去字和 Lite 去字请求结构相同，只把 `workDto.extraOptions.extra
 - [项目与视频素材](./60-series-project-and-video-materials.md)：确认素材已准备完成。
 - [字幕 mask 补充说明](./22-inpaint-masks-supplement.md)：查看与普通单视频一致的框选规则、坐标和模型差异。
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户只说“去字幕/擦字幕”且没有手动画框时，优先考虑基础去字。
+- 擦除剧集字幕且不手动画框时，可选择基础版全屏擦除。
 - 本功能为异步任务；生产接入推荐传入 `callback` 接收结果，轮询作为查询和补偿兜底。
-- 用户给出字幕区域或要求框选时，使用 `needChineseOcclude=2` 和 `videoInpaintMasks`。
+- 指定字幕区域时，使用 `needChineseOcclude=2` 和 `videoInpaintMasks`。
 - 擦字幕时，Lite/Pro 框选使用 `remove_only_ocr`；不要用 Lite/Pro 框选擦 logo、贴纸、台标等非文字内容。
 - Lite 模型传 `advanced_lite`，支持 1 到 10 个框；Pro 框选只支持单框，按面积选择 `advanced` 或 `advanced_large_box`。
 - 本模块的 `videoInpaintMasks` 可直接传数组对象，不要默认转成 JSON 字符串。
 - 坐标必须是 `0` 到 `1` 的相对坐标，点序必须是左上、右上、右下、左下。
 - 需要串联后续任务时，记得让后续任务传 `workDto.materialWorkIds`。
-- `task/list` 的 `body[].id` 是任务 ID，不是作品 ID；需要继续调用 `/work/status` 查询作品详情，并读取 `body.content[].id` 作为作品 ID。
+- `task/list` 的 `body[].id` 是任务 ID，不是作品 ID；需要传入 `/work/status` 的 `idProjects` 查询作品详情，并读取 `body.content[].id` 作为作品 ID。
 - `materialWorkIds` 不能用视频素材 ID 代替。

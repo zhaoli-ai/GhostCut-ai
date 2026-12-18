@@ -112,11 +112,12 @@
 
 ```python
 import hashlib
+import os
 import json
 import requests
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -139,7 +140,10 @@ def api_post(path: str, payload: dict) -> dict:
         timeout=30,
     )
     response.raise_for_status()
-    return response.json()
+    data = response.json()
+    if data.get("code") != 1000:
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
+    return data
 ```
 
 ### 2. 创建视频基础处理任务
@@ -189,12 +193,13 @@ print(f"任务创建成功，Work ID: {work_id}")
 
 ```python
 import hashlib
+import os
 import json
 import time
 import requests
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -217,7 +222,10 @@ def api_post(path: str, payload: dict) -> dict:
         timeout=30,
     )
     response.raise_for_status()
-    return response.json()
+    data = response.json()
+    if data.get("code") != 1000:
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
+    return data
 
 
 extra_options = {
@@ -274,6 +282,7 @@ while True:
 
 ```json
 {
+  "code": 1000,
   "body": {
     "dataList": [
       {
@@ -288,6 +297,7 @@ while True:
 
 ```json
 {
+  "code": 1000,
   "body": {
     "content": [
       {
@@ -299,15 +309,15 @@ while True:
 }
 ```
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户要做基础剪辑、截取视频片段、调整分辨率、智能优化、调色、锐化、裁剪片头片尾、随机加速、镜像、缩放、画面移动或添加基础滤镜特效时，使用本功能。
+- 本接口支持基础剪辑、截取、调整分辨率、智能优化、调色、锐化、裁剪片头片尾、随机加速、镜像、缩放、画面移动和基础滤镜。
 - 创建任务前，按[素材 URL 与格式要求](./03-media-requirements.md)检查视频格式、URL 字符、本地文件上传和 `urls` 批量数量。
 - 传 `names` 时，`names` 数组长度和顺序必须与 `urls` 一一对应。
 - `extraOptions` 是 JSON 字符串，不要把对象直接传给接口。
 - `extra_trim_config` 只有在 `needTrim=1` 时生效。
 - `needMask` 只支持单选；不要同时为同一个任务传多个滤镜编号。
-- 文字翻译不可与语音翻译或去文字叠加使用；如果用户同时提出这些目标，应拆分为多个任务或提醒其功能互斥。
+- 视频画面文字翻译不能与语音翻译或去文字叠加。如需这两类处理，请分开提交。
 - 创建任务成功只表示异步任务已提交，不代表视频处理已经完成；生产接入推荐使用 `callback` 接收结果，轮询按[视频任务状态查询](./11-work-status-query.md)作为查询和补偿兜底。
 
 ## 相关文档

@@ -30,7 +30,7 @@ gateway/ve/series/edit/task/dubbing
 | 原音处理 | `videoEditParamsDto.removeBgAudio` 需要出现在 AI 配音任务中。 |
 | 新任务标志 | `/edit/task/dubbing` 表示发起新的配音任务，`videoEditParamsDto.needWyEdit` 始终传 `0`。 |
 | 新字幕 | `wyNeedText=1` 时必须传 `wyVoiceParam.font_param`，并让 `font_param.subtitleLang` 与目标语言 `lang` 一致；`wyNeedText=0` 时不需要传 `font_param`。 |
-| 结果查询 | 生产接入推荐通过 `callback` 接收结果；也可用 [任务查询](./53-series-edit-task-list.md) 定位任务。需要作品 ID、播放地址或详情时，再用任务 ID 调用 [视频任务状态查询](./11-work-status-query.md)。 |
+| 结果查询 | 生产接入推荐通过 `callback` 接收结果；也可用 [任务查询](./53-series-edit-task-list.md) 定位任务。需要作品 ID、播放地址或详情时，将任务 ID 传入 [视频任务状态查询](./11-work-status-query.md) 的 `idProjects`。 |
 
 ## 推荐使用流程
 
@@ -185,12 +185,13 @@ Python 调用示例：
 
 ```python
 import hashlib
+import os
 import json
 import requests
 
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -215,7 +216,7 @@ def api_post(path: str, payload: dict) -> dict:
     response.raise_for_status()
     data = response.json()
     if data.get("code") != 1000:
-        raise RuntimeError(f"GhostCut API failed: {data}")
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
     return data
 
 
@@ -286,7 +287,7 @@ result = api_post(
     "/v-w-c/gateway/ve/series/edit/task/dubbing",
     payload,
 )
-print(json.dumps(result, ensure_ascii=False, indent=2))
+print({"code": result.get("code"), "trace": result.get("trace")})
 ```
 
 如果只需要生成新配音、不把字幕合成到画面中，`wyNeedText` 可以传 `0`。此时仍然需要字幕输入来驱动配音，但 `wyVoiceParam` 可以只包含 `character_voices[]`，不需要传 `font_param`。
@@ -306,7 +307,7 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
 }
 ```
 
-当前规则已经明确：
+经典模式的音色类型：
 
 - `voice_type=CLONE` 表示超真实音色。
 - `voice_type=TTS` 表示经典基础或经典高级音色。
@@ -381,12 +382,12 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
 - 如果需要经典基础或经典高级音色，通常先用 `voiceType=0` 或 `voiceType=1` 查询候选音色，再在提交任务时填写 `voice_type=TTS` 和对应的 `id_ve_voice_character`。
 - 如果需要超真实音色，通常先用 `voiceType=2` 查询候选音色，再在提交任务时填写 `voice_type=CLONE` 和对应的 `id_ve_voice_character`。
 - 情感克隆模式通过 `wyTaskType=VOICE_CLONE_PRO` 区分，不通过 `voice_type=CLONE` 区分。
-- 音色 ID 不应凭空猜测，应以音色查询接口返回的可用音色 ID 为准。
+- 从[公共音色查询接口](./32-public-voice-characters.md)的返回结果中选择音色 ID。
 - 剧集角色 ID 不应从公共音色结果读取；应以当前剧集角色列表或字幕 `slInfo.sl[].id_ve_character` 为准。
 
 ## AI 配音相关参数规则
 
-AI 配音任务中有些字段容易和字幕擦除、视频翻译请求混在一起。Agent 组装请求时按以下规则处理：
+以下字段在剧集 AI 配音请求中的用法：
 
 | 字段 | AI 配音中的处理规则 |
 | --- | --- |
@@ -394,7 +395,7 @@ AI 配音任务中有些字段容易和字幕擦除、视频翻译请求混在�
 | `overwriteLang` | 目标语种覆盖字段，传目标语言，通常与顶层 `lang` 一致；`wyNeedText=1` 时还要与 `wyVoiceParam.font_param.subtitleLang` 一致。 |
 | `overwriteSourceLang` | 覆盖当前作品原语种，主要影响显示；新组装 AI 配音请求时可以忽略。 |
 | `needWyEdit` | `/edit/task/dubbing` 是发起新的配音任务，该字段始终传 `0`。 |
-| `needChineseOcclude` / `videoInpaintLang` / `videoInpaintMasks` / `videoInpaintMasks_lite` / `videoInpaintMasks_pro` / `vtrMode` / `vtrProModel` | 去字幕相关字段，不属于 AI 配音最小请求体。是否需要先做字幕擦除，取决于原素材是否已无硬字幕，以及本次配音是否已通过 `workDto.materialWorkIds` 复用字幕擦除后的作品；如果两者都不是，应询问用户是否需要先按 [译制出海字幕擦除](./55-series-subtitle-inpaint.md) 创建前序任务，再用 `materialWorkIds` 复用擦除后的作品。 |
+| `needChineseOcclude` / `videoInpaintLang` / `videoInpaintMasks` / `videoInpaintMasks_lite` / `videoInpaintMasks_pro` / `vtrMode` / `vtrProModel` | 字幕擦除参数。若需先去除原字幕，按[译制出海字幕擦除](./55-series-subtitle-inpaint.md)创建前序任务，再用 `workDto.materialWorkIds` 复用擦除后的作品。 |
 | `extra_video_translate_config.use_audio_character` / `rhythmParam` | 新组装 AI 配音请求时不要主动生成；如果调用方已有稳定请求体，可按原请求体保留。它们不参与经典模式、超真实音色或情感克隆模式的判断。 |
 
 ## 字幕样式参数
@@ -465,7 +466,7 @@ AI 配音任务中有些字段容易和字幕擦除、视频翻译请求混在�
 
 - `materialWorkIds` 传的是已有作品 ID，不是 `idMaterialVideo`。
 - 不要把 `task/list` 返回的 `body[].id` 直接当成 `materialWorkIds`；那个字段是任务 ID。
-- 正确流程是：先查 [任务查询](./53-series-edit-task-list.md) 取得前一步任务 ID，再按 [视频任务状态查询](./11-work-status-query.md) 调用 `/work/status`，从返回的 `body.content[].id` 读取可复用的作品 ID。
+- 正确流程是：先查 [任务查询](./53-series-edit-task-list.md) 取得前一步任务 ID，传入 [视频任务状态查询](./11-work-status-query.md) 的 `idProjects`，从返回的 `body.content[].id` 读取可复用的作品 ID。
 
 ## 结果查询与作品获取
 
@@ -473,12 +474,12 @@ AI 配音任务中有些字段容易和字幕擦除、视频翻译请求混在�
 
 1. 调用 [任务查询](./53-series-edit-task-list.md)。
 2. 按 `idSeries`、语言方向和任务类型定位当前配音任务。译制出海配音任务通常对应 `taskType=SERIES_CLIP3`。
-3. 读取 `task/list` 返回的 `body[].id`。这个字段是任务 ID，也可理解为 project id，不是作品 ID。
+3. 读取 `task/list` 返回的 `body[].id`。这个字段是任务 ID，查询作品时应传入 `idProjects`，不是作品 ID。
 4. 如果只是判断任务是否完成，可先看：
    - `processingWorkCount`
    - `successWorkCount`
    - `errorWorkCount`
-5. 如果还需要作品 ID、播放地址或作品详情，再把上一步的任务 ID 传给 [视频任务状态查询](./11-work-status-query.md) 的 `/v-w-c/gateway/ve/work/status`。
+5. 如果还需要作品 ID、播放地址或作品详情，再把上一步的任务 ID 传给 [视频任务状态查询](./11-work-status-query.md) 的 `idProjects`，调用 `/v-w-c/gateway/ve/work/status`。
 6. 以 `/work/status` 返回的作品详情为准读取最终结果；作品 ID 的精确路径是 `body.content[].id`。
 
 对 agent 的结论：
@@ -508,7 +509,7 @@ AI 配音任务中有些字段容易和字幕擦除、视频翻译请求混在�
 - `customer_input.content[].character` 与 `character_voices[].character` 应保持一一对应。
 - `customer_input.content[].id_ve_character` 与 `character_voices[].id_ve_character` 应保持一一对应。
 - 如果使用字幕素材，是否已从 `slInfo.sl[]` 获得角色信息；如果业务已接入角色列表接口，也可用该接口的角色结果为经典模式配置 `character_voices[]`。
-- 公共音色必须确认支持目标语种；不要只按音色名称猜测可用语种。
+- 请在音色的 `supportLanguageList` 中确认该音色支持目标语言。
 - 经典模式下，无论 `voice_type=TTS` 还是 `voice_type=CLONE`，都使用 `id_ve_voice_character`。
 - 不要把 `voice_type=CLONE` 当作情感克隆模式；它只表示超真实音色。
 - 情感克隆模式传 `wyTaskType=VOICE_CLONE_PRO`，不需要传 `character_voices[]`。
@@ -519,7 +520,7 @@ AI 配音任务中有些字段容易和字幕擦除、视频翻译请求混在�
 
 - [译制出海剪辑 API 总览](./51-series-overview.md)：查看模块流程和任务选择规则。
 - [通用任务结构](./52-series-edit-common-task-structure.md)：查看 `customer_input`、`wyVoiceParam` 结构和 Python 提交通用模板。
-- [视频任务状态查询](./11-work-status-query.md)：通过任务 ID 继续查询作品详情和播放地址。
+- [视频任务状态查询](./11-work-status-query.md)：把任务 ID 传入 `idProjects`，继续查询作品详情和播放地址。
 - [公共音色查询接口](./32-public-voice-characters.md)：获取音色 ID 和可用语种。
 - [译制出海剧集角色管理](./65-series-character-management.md)：查询或维护剧集角色，并获取 `id_ve_character`。
 - [字幕样式和字体配置补充](./26-subtitle-style-and-fonts.md)：查看 V1/V2 字幕样式、字号缩放、字体文件和背景配置。
@@ -530,13 +531,13 @@ AI 配音任务中有些字段容易和字幕擦除、视频翻译请求混在�
 - [翻译术语库](./63-series-translation-glossary.md)：固定角色名和专有名词译法。
 - [错误与检查清单](./59-series-edit-errors-and-checklist.md)：排查音色与语种不匹配等问题。
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户要“译制出海配音”“AI 配音”“翻译并配音”时，使用本接口。
+- 本接口用于为译制出海项目中的剧集视频生成配音。
 - 经典模式必须使用 `wyTaskType=FULL`，并通过 `character_voices[]` 手动选择角色音色。
 - 情感克隆模式传 `wyTaskType=VOICE_CLONE_PRO`，不需要传 `character_voices[]`，但仍然必须同时提供 `idVeMaterialSrt` 和 `customer_input.content[]` 作为字幕输入。
 - 提交后生产接入推荐通过 `callback` 接收结果；需要主动查询或补偿兜底时先查 `task/list`，需要作品详情或播放地址时再查 `/work/status`。
-- 每个角色的 `character`、`id_ve_character` 和音色配置必须匹配。
+- 经典模式中，每个角色的 `character`、`id_ve_character` 和音色配置必须匹配。
 - `wyNeedText=1` 时必须提供 `font_param`，且 `font_param.subtitleLang` 必须与目标语言 `lang` 一致；`wyNeedText=0` 时可以只配音不压字幕。
 - 译制出海配音必须同时使用 `idVeMaterialSrt` 和 `customer_input.content[]`：前者绑定字幕素材上下文，后者明确本次实际配音的时间轴、角色和文本。
 - `/series/edit/task/dubbing` 不能完全不传字幕；不要使用普通单视频“默认 ASR 提取字幕”的规则。
@@ -548,7 +549,7 @@ AI 配音任务中有些字段容易和字幕擦除、视频翻译请求混在�
 - `voice_type=TTS` 表示经典基础或经典高级音色；`voice_type=CLONE` 表示超真实音色。
 - 不要用 `voice_type=CLONE` 判断情感克隆模式；情感克隆模式看 `wyTaskType=VOICE_CLONE_PRO`。
 - `/edit/task/dubbing` 是新建配音任务，`needWyEdit` 始终传 `0`。
-- 判断是否需要先做字幕擦除：如果原素材已确认无硬字幕，直接创建配音任务；如果已经通过 `workDto.materialWorkIds` 复用字幕擦除后的作品，不要再次创建字幕擦除任务；如果原素材可能有硬字幕且未复用擦除后作品，应询问用户是否需要先擦除原字幕。
-- 如果需要复用前序视频结果，先查任务 ID，再查 `/work/status` 取得 `body.content[].id`，填入 `materialWorkIds`。
+- 原素材无硬字幕或已通过 `workDto.materialWorkIds` 复用擦除后的作品时，可直接配音。否则请先确认是否需要擦除原字幕。
+- 如果需要复用前序视频结果，先查任务 ID，传入 `/work/status` 的 `idProjects` 取得 `body.content[].id`，填入 `materialWorkIds`。
 - 使用字幕素材时，不要把翻译任务 ID 或上传临时 URL 填进 `idVeMaterialSrt`。
 - 如果报角色音色与目标语种不匹配，应重新选择支持目标语种的音色。

@@ -1,6 +1,6 @@
 # 译制出海任务查询
 
-> 提交译制出海任务后，生产接入推荐优先通过 `callback` 接收最终结果；本接口用于查询任务列表、处理进度和补偿兜底。若需要进一步查询作品详情、作品 ID 或播放地址，应先从本接口拿到任务 ID，再调用 `/v-w-c/gateway/ve/work/status`。后续任务需要 `materialWorkIds` 时，使用 `/work/status` 返回的 `body.content[].id`。
+> 提交译制出海任务后，生产接入推荐优先通过 `callback` 接收最终结果；本接口用于查询任务列表、处理进度和补偿兜底。若需要进一步查询作品详情、作品 ID 或播放地址，将本接口返回的 `body[].id` 传入 `/v-w-c/gateway/ve/work/status` 的 `idProjects`。后续任务需要 `materialWorkIds` 时，使用 `/work/status` 返回的 `body.content[].id`。
 
 ## 接口信息
 
@@ -120,7 +120,7 @@ gateway/ve/series/edit/task/list
   "code": 1000,
   "count": 2,
   "msg": "success",
-  "trace": "63c3ec35988d4a1ea5c954147dc94f1b"
+  "trace": "trace-id"
 }
 ```
 
@@ -128,7 +128,7 @@ gateway/ve/series/edit/task/list
 
 | 参数 | 类型 | 说明 |
 | --- | --- | --- |
-| `id` | `Long` | 任务 ID，也可理解为 project id。需要继续查询作品详情、作品 ID 或播放地址时，使用该字段再调用 `/v-w-c/gateway/ve/work/status`，并以该接口返回结果为准。 |
+| `id` | `Long` | 任务 ID。需要继续查询作品详情、作品 ID 或播放地址时，将该字段传入 `/v-w-c/gateway/ve/work/status` 的 `idProjects`，不要传入 `idWorks`。 |
 | `batchNo` | `String` | 批次号，同一批自动任务通常相同。 |
 | `idSeries` | `Long` | 剧集 ID。 |
 | `projectName` | `String` | 任务名称。 |
@@ -156,11 +156,12 @@ gateway/ve/series/edit/task/list
 | --- | --- | --- |
 | `processingWorkCount > 0` | 仍有视频处理中 | 等待 `callback`，或按[异步任务、轮询和回调机制](./15-async-and-callbacks.md)继续轮询 `task/list`。 |
 | `errorWorkCount > 0` | 有视频失败 | 记录 `trace` 和任务信息，结合 [错误与检查清单](./59-series-edit-errors-and-checklist.md) 排查。 |
-| `successWorkCount > 0` 且 `processingWorkCount == 0` 且 `errorWorkCount == 0` | 当前任务内视频均成功 | 进入后续任务或读取结果。 |
+| `videoCount > 0` 且 `successWorkCount == videoCount`，处理中和失败数均为 `0` | 当前任务内视频均成功 | 进入后续任务或读取结果。 |
+| 计数缺失、总数为零或计数之和与总数不符 | 暂时无法确认全部完成 | 按任务 ID 查询并逐项核对作品状态。 |
 
 ## 结果定位
 
-`task/list` 可用于判断任务级进度，也可提供后续查询所需的任务 ID。不要只凭计数字段推断具体作品 ID；应先读取 `body[].id`，再通过 `/work/status` 查作品详情，并以该接口实际返回结果为准。
+`task/list` 可用于判断任务级进度，也可提供后续查询所需的任务 ID。不要只凭计数字段推断具体作品 ID；应先读取 `body[].id`，传入 `/work/status` 的 `idProjects` 查作品详情，并以该接口实际返回结果为准。请求示例及返回字段见[视频任务状态查询](./11-work-status-query.md)。
 
 | 任务类型 | 结果定位方式 |
 | --- | --- |
@@ -170,7 +171,7 @@ gateway/ve/series/edit/task/list
 | AI 配音 / 字幕压制 / 音频分离 | 先用 `task/list` 判断完成，再从任务对象读取 `body[].id`；如果要查看作品 ID、播放地址或作品详情，再按[视频任务状态查询](./11-work-status-query.md)调用 `/work/status`，从 `body.content[].id` 读取作品 ID。 |
 | 多作品合并 | 可用 `taskType=SERIES_CLIP66` 查询任务；创建接口响应的 `body` 已直接返回合并后作品 ID，可直接调用 `/work/status` 读取 `videoUrl` 和合并字幕结果。 |
 
-如果响应中没有可用于后续查询的任务 ID，应保留任务 ID、`idSeries`、`trace` 和请求摘要，不要凭命名规则拼接 ID。
+如果没有返回任务 ID，请保留 `idSeries`、`trace` 和任务名称，核对查询条件后重查。不要用剧集 ID 或推算出的编号代替任务 ID。
 
 ## 查询策略
 
@@ -190,13 +191,12 @@ gateway/ve/series/edit/task/list
 - [多作品合并](./64-series-video-merge.md)：查看 `SERIES_CLIP66` 的创建参数和结果读取方式。
 - [错误与检查清单](./59-series-edit-errors-and-checklist.md)：查看失败排查建议。
 
-## Agent 决策规则
+## 接入注意事项
 
 - 提交译制出海任务后，生产接入优先通过 `callback` 接收结果；本接口用于主动查询、补偿兜底和问题排查。如果还需要作品详情、作品 ID 或播放地址，再继续调用 `/work/status`。
 - 外层业务 `code=1000` 只是查询接口调用成功，还要继续看任务里的 `successWorkCount`、`errorWorkCount`、`processingWorkCount`。
-- 如果用户问“任务是否完成”，优先按任务计数字段判断。
-- 如果用户问“字幕结果在哪里”，优先查字幕素材列表；如果用户问“视频结果在哪里”，先读取 `task/list` 返回的 `body[].id`，再按[视频任务状态查询](./11-work-status-query.md)查询作品详情。
-- `task/list` 的 `body[].id` 是任务 ID，不是作品 ID；作品 ID 或播放地址需要通过 `/work/status` 继续查询。
+- 获取字幕文件请查字幕素材列表。获取视频请用 `task/list` 的 `body[].id` 作为 `idProjects` 查询作品详情。
+- `task/list` 的 `body[].id` 是任务 ID，不是作品 ID；作品 ID 或播放地址需要将它传入 `/work/status` 的 `idProjects` 继续查询。
 - 需要把已有视频结果传给后续任务时，取 `/work/status` 返回的 `body.content[].id`，填入后续 `workDto.materialWorkIds`。
 - 按多个任务类型查询时，使用 `taskTypeIn` 数组，不要把多个枚举拼成一个字符串。
-- 如果失败，回答时带上 `trace`、`idSeries`、任务 ID、任务名称和语言方向，便于排查。
+- 排查失败时，请提供 `trace` 和相关任务 ID。

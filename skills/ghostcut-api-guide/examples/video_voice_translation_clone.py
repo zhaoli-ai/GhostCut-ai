@@ -14,7 +14,7 @@ from typing import Any
 import requests
 
 
-BASE_URL = os.getenv("GHOSTCUT_BASE_URL", "https://api.zhaoli.com")
+BASE_URL = "https://api.zhaoli.com"
 WORK_FREE = "/v-w-c/gateway/ve/work/free"
 WORK_STATUS = "/v-w-c/gateway/ve/work/status"
 
@@ -30,6 +30,42 @@ def app_sign(body: str, app_secret: str) -> str:
     return hashlib.md5((body_md5 + app_secret).encode("utf-8")).hexdigest()
 
 
+def redact_sensitive(value: Any, key: str | None = None) -> Any:
+    """避免把凭证或临时授权信息写入错误输出。"""
+    sensitive_keys = {
+        "accessid",
+        "appkey",
+        "appsecret",
+        "appsign",
+        "authorization",
+        "base64callbackbody",
+        "callback",
+        "password",
+        "policy",
+        "policybody",
+        "secret",
+        "signature",
+        "token",
+    }
+    if key is not None:
+        normalized = "".join(character for character in key.lower() if character.isalnum())
+        if normalized in sensitive_keys or normalized.endswith("secret"):
+            return "[REDACTED]"
+    if isinstance(value, dict):
+        return {item_key: redact_sensitive(item_value, item_key) for item_key, item_value in value.items()}
+    if isinstance(value, list):
+        return [redact_sensitive(item) for item in value]
+    return value
+
+
+def response_summary(value: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "code": value.get("code"),
+        "msg": value.get("msg"),
+        "trace": value.get("trace"),
+    }
+
+
 def post(path: str, payload: dict[str, Any], app_key: str, app_secret: str) -> dict[str, Any]:
     body = dumps(payload)
     response = requests.post(
@@ -41,11 +77,14 @@ def post(path: str, payload: dict[str, Any], app_key: str, app_secret: str) -> d
         },
         data=body.encode("utf-8"),
         timeout=60,
+        allow_redirects=False,
     )
+    if 300 <= response.status_code < 400:
+        raise RuntimeError("网关返回重定向，已停止请求")
     response.raise_for_status()
     result = response.json()
     if result.get("code") != 1000:
-        raise RuntimeError(f"GhostCut API 返回错误：{result}")
+        raise RuntimeError(f"GhostCut API 返回错误：{redact_sensitive(response_summary(result))}")
     return result
 
 
@@ -102,7 +141,7 @@ def submit_and_wait(args: argparse.Namespace) -> None:
     try:
         work_id = str(created["body"]["dataList"][0]["id"])
     except (KeyError, IndexError, TypeError) as exc:
-        raise RuntimeError(f"创建任务响应格式异常：{created}") from exc
+        raise RuntimeError(f"创建任务响应格式异常：{response_summary(created)}") from exc
     print(f"任务已提交，Work ID：{work_id}")
 
     deadline = time.monotonic() + args.timeout
@@ -112,14 +151,13 @@ def submit_and_wait(args: argparse.Namespace) -> None:
             content = result["body"]["content"][0]
             status = int(content["processStatus"])
         except (KeyError, IndexError, TypeError, ValueError) as exc:
-            raise RuntimeError(f"状态响应格式异常：{result}") from exc
+            raise RuntimeError(f"状态响应格式异常：{response_summary(result)}") from exc
 
         if status == 1:
             print(f"处理成功，视频 URL：{content.get('videoUrl', '')}")
             return
         if status > 1:
-            detail = content.get("errorDetail") or content.get("processStatusEnum")
-            raise RuntimeError(f"任务失败（processStatus={status}）：{detail or content}")
+            raise RuntimeError(f"任务失败：processStatus={status}，trace={result.get('trace')}")
         if time.monotonic() >= deadline:
             raise TimeoutError(f"等待任务超时：{work_id}")
         print(f"处理中（status={status}），{args.poll_interval} 秒后重试...")

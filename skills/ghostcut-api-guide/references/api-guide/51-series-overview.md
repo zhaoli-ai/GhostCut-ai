@@ -1,25 +1,23 @@
 # 译制出海剪辑 API 总览
 
-> 本模块是“译制出海”的独立 API 文档入口。它面向剧集或项目级素材处理，通常围绕 `idSeries`、`idMaterialVideo` 和 `items[]` 发起批量任务。多作品合并使用独立的 `data.episodes[]` 结构。不要把本模块的请求结构和普通单视频处理接口混用。
+译制出海适用于需要按剧集管理素材、批量处理分集视频的短剧和 AI 剧项目。使用项目级接口需要 VIP3 或更高会员等级。
 
-## 适用边界
+可通过 API 上传素材、在网页完成校对和制作，再通过 API 下载成片。全流程自动化可选用[字幕剧或配音剧工作流](./66-series-workflows.md)，也可按需单独调用各步骤的接口。
 
-译制出海模块通常推荐给短剧出海、AI 剧出海、剧集/项目级素材管理、批量剧集处理和需要 `idSeries` 项目上下文的客户。
-
-使用译制出海项目级能力要求账号会员等级达到 VIP3 或以上。这组能力不是单个原子视频接口的替代品；调用方应根据自动化程度选择下面的接入模式。
-
-如果用户只是提出普通视频翻译、视频配音、电商短视频本地化、多语言字幕、字幕擦除或字幕压制，且没有明确提到“译制出海”、短剧/AI 剧出海、剧集、项目级素材、批量剧集处理、`idSeries` 或 `idMaterialVideo`，默认不要推荐本模块，应优先使用普通单视频视频 AI 处理能力，例如 [视频语音翻译与重新配音](./31-video-voice-translation.md)、[视频去字幕](./21-erase-video-subtitle.md) 或 [为视频压制字幕](./23-burn-subtitles.md)。
+普通视频翻译、电商短视频本地化、字幕擦除和压制可直接使用[视频语音翻译与重新配音](./31-video-voice-translation.md)、[视频去字幕](./21-erase-video-subtitle.md)或[为视频压制字幕](./23-burn-subtitles.md)。
 
 ## 接入模式
 
 | 模式 | 适用场景 | 处理方式 | 关键限制 |
 | --- | --- | --- | --- |
-| API 上传下载 + Web 编辑 | API 批量准备素材，在 Web 中人工校对和编辑 | API 创建剧集、上传素材、准备字幕和翻译；人工在 Web 中完成字幕校对、角色调整、音色选择、配音和其他复杂编辑 | 自动化程度较低；用户在 Web 直接下载作品不会触发 `callback` |
+| API 上传下载 + Web 编辑 | 批量传输素材，人工校对和制作 | API 创建剧集、导入或上传视频；在网页完成翻译、校对、选音和合成；API 查询作品并下载 | 无需通过 API 提交翻译或配音任务；网页直接下载不会触发 `callback` |
 | 全流程 API 自动化 | 批量处理、系统集成和自动获取结果 | API 完成剧集、素材、字幕、翻译、角色、配音及后处理，并通过回调或查询取得结果 | 调用方需要维护 ID 映射、参数组装、异步状态和异常处理 |
 
-Web 编辑模式可通过 `https://cn.jollytoday.com/series/detail/?id={idSeries}` 打开对应剧集。`{idSeries}` 必须替换为 API 创建或查询得到的剧集 ID。需要自动接收结果时，不要依赖 Web 下载，应使用 API 查询或任务 `callback`。
+网页地址为 `https://cn.jollytoday.com/series/detail/?id={idSeries}`，请替换为实际剧集 ID。网页合成后，调用[任务列表](./53-series-edit-task-list.md)取得对应的 `body[].id`，将其传入[作品查询](./11-work-status-query.md)的 `idProjects`，从成功作品的 `videoUrl` 下载成片。
 
-## 模块特点
+## 原子接口特点
+
+下列接口路径省略统一前缀 `/v-w-c/`。工作流的参数、节点和查询方式见[工作流文档](./66-series-workflows.md)。
 
 - 剪辑任务接口前缀：`gateway/ve/series/edit`
 - 项目、素材和字幕准备接口前缀：`gateway/ve/series`
@@ -28,10 +26,9 @@ Web 编辑模式可通过 `https://cn.jollytoday.com/series/detail/?id={idSeries
 - 请求和返回均使用 JSON。
 - 请求需要 `AppKey` 和 `AppSign` 签名。
 - 常规剪辑任务可以同时提交多个视频，每个视频对应 `items[]` 中一个元素；多作品合并改用 `data.episodes[]`。
-- 顶层 `sourceLang`、`lang` 使用语种 code，例如 `zh`、`en`、`ja`、`ko`。
-- 无目标语种的任务，`lang` 可传空字符串。
+- `sourceLang` 和 `lang` 分别表示源语言和目标语言，例如 `zh`、`en`。无需目标语言的常规剪辑任务可将 `lang` 设为空字符串；多作品合并可省略这两个字段。
 - 生产接入推荐在顶层传入 `callback` 接收处理结果通知，回调格式、验签、重试和幂等规则见[异步任务、轮询和回调机制](./15-async-and-callbacks.md)。
-- 提交任务后，可通过 `task/list` 查询任务状态；若还需要作品 ID、作品详情或播放地址，再基于 `task/list` 返回的任务 ID 调用 `/work/status`。后续任务要复用已有作品结果时，把 `/work/status` 返回的 `body.content[].id` 填进 `workDto.materialWorkIds`。
+- 提交任务后，可通过 `task/list` 查询任务状态；若还需要作品 ID、作品详情或播放地址，把 `task/list.body[].id` 传入 `/work/status` 的 `idProjects`。后续任务要复用已有作品结果时，把 `/work/status` 返回的 `body.content[].id` 填进 `workDto.materialWorkIds`。
 
 ## 认证与签名
 
@@ -115,7 +112,7 @@ AppSign = md5(body_md5hex + AppSecret).hexdigest()
    经典 AI 配音需要稳定的剧集角色映射时，使用 [剧集角色管理](./65-series-character-management.md) 查询或维护角色。角色对象的 `id` 对应 `id_ve_character`，不要与公共音色的 `id_ve_voice_character` 混用。
 
 4. **选择剪辑任务类型**
-   根据用户目标选择字幕提取、字幕擦除、AI 配音、字幕压制、音频分离或多作品合并。选择多作品合并时直接按第 10 步及其独立文档组装参数。
+   选择字幕提取、字幕擦除、AI 配音、字幕压制或音频分离。合并已有作品时，直接按第 10 步组装参数。
 
 5. **常规任务：组装通用任务结构**
    顶层传 `idSeries`、`projectName`、`sourceLang`、`lang`、`callback` 和 `items[]`。每个 `items[]` 元素对应一个视频。
@@ -127,10 +124,10 @@ AppSign = md5(body_md5hex + AppSecret).hexdigest()
    调用对应的 `gateway/ve/series/edit/task/...` 接口。外层业务 `code=1000` 表示请求被接受，不等于所有视频都处理完成。
 
 8. **接收回调或查询任务**
-   生产接入推荐通过 `callback` 接收结果；常规任务也可调用 [任务查询](./53-series-edit-task-list.md)，根据 `idSeries`、`ids`、语言、分页等条件查询任务列表。多作品合并的创建响应 `body` 已是作品 ID，可直接调用 `/work/status`。
+   支持回调时，推荐通过 `callback` 接收结果。也可调用[任务查询](./53-series-edit-task-list.md)，根据 `idSeries`、`ids`、语言和分页条件查询任务列表。
 
 9. **复用前置任务结果**
-   如果后续任务要基于“去文字后视频”，先通过 `task/list` 查询前序任务，拿到对应任务的 `body[].id`。这个字段是任务 ID；再按 [视频任务状态查询](./11-work-status-query.md) 的方式调用 `/v-w-c/gateway/ve/work/status`，从返回的 `body.content[].id` 读取作品 ID，并填入后续任务的 `workDto.materialWorkIds`。
+   如果后续任务要基于“去文字后视频”，先通过 `task/list` 查询前序任务，拿到对应任务的 `body[].id`。这个字段是任务 ID，应传入 [视频任务状态查询](./11-work-status-query.md) 的 `idProjects`；从返回的 `body.content[].id` 读取作品 ID，并填入后续任务的 `workDto.materialWorkIds`。
 
 10. **可选：合并已有作品**
    需要把同一剧集下多个已有作品合成长视频时，使用[多作品合并](./64-series-video-merge.md)。该接口不使用通用 `items[]` 结构，创建响应 `body` 直接返回合并后作品 ID。
@@ -151,17 +148,15 @@ AppSign = md5(body_md5hex + AppSecret).hexdigest()
 | 将多个已有作品合成长视频 | [多作品合并](./64-series-video-merge.md) | `clipParamMsRequest.idSeries`、`data.episodes[]` |
 | 创建、维护或复制剧集角色 | [剧集角色管理](./65-series-character-management.md) | `VeCharacterDto`、`idSeries`、角色 `id` |
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户明确提到“译制出海”、短剧/AI 剧出海、剧集、项目素材、批量剧集处理、`idSeries` 或 `idMaterialVideo` 时，优先使用本模块。
-- 用户没有明确译制出海意图时，不要主动推荐本模块；普通视频翻译、配音、电商短视频本地化、字幕擦除和字幕压制默认走普通单视频视频 AI 处理能力。
 - 没有 `idSeries` 时，先读 [项目与视频素材](./60-series-project-and-video-materials.md)，不要直接组装剪辑任务。
 - 没有 `idMaterialVideo` 时，先上传、导入或查询视频素材，并确认素材可用。
-- 译制出海 AI 配音和字幕压制都需要字幕素材与逐句内容：先读 [字幕素材管理](./61-series-subtitle-materials.md) 获取 `idVeMaterialSrt`，再从 `slInfo.sl[]` 或业务编辑结果组装 `customer_input.content[]`，不要只传其中一个。
+- AI 配音和字幕压制原子接口同时传 `workDto.idVeMaterialSrt` 和逐句内容 `workDto.extraOptions.customer_input.content[]`。素材 ID 和内容获取方式见[字幕素材管理](./61-series-subtitle-materials.md)。工作流则按节点配置 `source_srt`、`target_srts` 或生成字幕。
 - 字幕提取、字幕擦除、AI 配音、字幕压制和音频分离使用 `items[]`、`workDto`、`videoEditParamsDto`；多作品合并使用 `data.episodes[]`，不要混用两套结构。
 - 提交任务的语言字段是 `sourceLang`、`lang`；查询任务的语言过滤字段是 `sourceLanguage`、`targetLanguage`。
 - 每个视频素材都要有一个 `items[]` 元素，不要把多个视频塞进同一个 `workDto`。
-- 需要基于前序处理结果继续处理时，先通过 `task/list` 取得前序任务 ID，再通过 `/work/status` 查询该任务下的作品详情，把 `body.content[].id` 作为后续 `workDto.materialWorkIds`。
+- 需要基于前序处理结果继续处理时，先通过 `task/list` 取得前序任务 ID，传入 `/work/status` 的 `idProjects` 查询作品详情，把 `body.content[].id` 作为后续 `workDto.materialWorkIds`。
 - 配音模式不要和音色类型混用：`voice_type=CLONE` 表示超真实音色，仍属于经典模式；情感克隆模式通过 `wyTaskType=VOICE_CLONE_PRO` 区分。
 - 译制出海 `/series/edit/task/dubbing` 的经典模式和情感克隆模式都必须提供字幕输入；不要把普通单视频配音的默认 ASR 规则套用到本模块。
 - `id_ve_character` 是当前剧集中的角色 ID；`id_ve_voice_character` 是公共配音音色 ID。经典配音通常同时需要二者，不能互换。

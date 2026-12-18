@@ -39,8 +39,8 @@ gateway/ve/series/edit/task/video/merge
 | `data` | `String` | 是 | JSON 字符串，内部包含 `episodes` 数组。 |
 | `resolution` | `String` | 是 | 输出分辨率，例如 `1080p`。 |
 | `videoCount` | `Integer` | 否 | 待合并视频数量，建议与 `episodes` 长度一致。 |
-| `sourceLang` | `String` | 原文未说明 | 原语言。原接口请求示例传空字符串。 |
-| `lang` | `String` | 原文未说明 | 目标语言。原接口请求示例使用 `en`。 |
+| `sourceLang` | `String` | 否 | 源语言代码，可省略。 |
+| `lang` | `String` | 否 | 目标语言代码，可作为作品查询条件，不影响合并结果。 |
 
 `data` 解码后的结构：
 
@@ -50,22 +50,22 @@ gateway/ve/series/edit/task/video/merge
 | `episodes[].id_target` | `Long` | 是 | 已有作品 ID。 |
 | `episodes[].target_type` | `String` | 是 | 固定传 `WORK`。 |
 | `episodes[].srt_urls` | `Dict<String, String>` | 否 | 语言与字幕 URL 的映射，可同时传多语言字幕。 |
-| `episodes[].start` | `Number` | 否 | 当前作品的截取起始时间。原接口说明未明确时间单位，不能自行猜测；需要截取时应向 GhostCut 确认单位。 |
-| `episodes[].end` | `Number` | 否 | 当前作品的截取结束时间。原接口说明未明确时间单位，不能自行猜测。 |
+| `episodes[].start` | `Number` | 否 | 当前作品的截取起始时间，单位为秒。合并整集时可省略。 |
+| `episodes[].end` | `Number` | 否 | 当前作品的截取结束时间，单位为秒。合并整集时可省略。 |
 
 ## `id_target` 从哪里获取
 
 `id_target` 是已经生成的视频作品 ID。常规译制出海任务通常按以下流程获得：
 
 1. 调用 [译制出海任务查询](./53-series-edit-task-list.md)，找到要参与合并的成功任务，读取 `task/list.body[].id`。这个值是任务 ID。
-2. 将任务 ID 传给 `/v-w-c/gateway/ve/work/status` 的 `idWorks`。
+2. 将任务 ID 传给 `/v-w-c/gateway/ve/work/status` 的 `idProjects`。
 3. 从响应的 `body.content[].id` 读取作品 ID，并填入本接口的 `episodes[].id_target`。
 
 如果上游接口已经明确直接返回作品 ID，也可以直接使用。不要把 `task/list.body[].id`、`idMaterialVideo` 或剧集 ID 填进 `id_target`。
 
 ## 请求体示例
 
-下面的请求按第 1、2、3 集顺序合并，并同时生成日语、韩语两种合并字幕：
+下面的请求按第 1、2、3 集顺序合并整集视频，并生成日语和韩语两份外挂字幕。字幕语言由各集的 `srt_urls` 指定，顶层无需传 `sourceLang` 和 `lang`。
 
 ```json
 {
@@ -73,23 +73,21 @@ gateway/ve/series/edit/task/video/merge
   "clipParamMsRequest": {
     "idSeries": 10001
   },
-  "data": "{\"episodes\":[{\"id_target\":52467933,\"target_type\":\"WORK\",\"start\":null,\"end\":null,\"srt_urls\":{\"ko\":\"https://example.com/episode-01.ko.srt\",\"ja\":\"https://example.com/episode-01.ja.srt\"}},{\"id_target\":52967934,\"target_type\":\"WORK\",\"start\":null,\"end\":null,\"srt_urls\":{\"ko\":\"https://example.com/episode-02.ko.srt\",\"ja\":\"https://example.com/episode-02.ja.srt\"}},{\"id_target\":52497935,\"target_type\":\"WORK\",\"start\":null,\"end\":null,\"srt_urls\":{\"ko\":\"https://example.com/episode-03.ko.srt\",\"ja\":\"https://example.com/episode-03.ja.srt\"}}]}",
-  "lang": "en",
+  "data": "{\"episodes\":[{\"id_target\":52467933,\"target_type\":\"WORK\",\"srt_urls\":{\"ko\":\"https://example.com/episode-01.ko.srt\",\"ja\":\"https://example.com/episode-01.ja.srt\"}},{\"id_target\":52967934,\"target_type\":\"WORK\",\"srt_urls\":{\"ko\":\"https://example.com/episode-02.ko.srt\",\"ja\":\"https://example.com/episode-02.ja.srt\"}},{\"id_target\":52497935,\"target_type\":\"WORK\",\"srt_urls\":{\"ko\":\"https://example.com/episode-03.ko.srt\",\"ja\":\"https://example.com/episode-03.ja.srt\"}}]}",
   "projectName": "demo-merged-with-srt.mp4",
   "resolution": "1080p",
-  "sourceLang": "",
   "videoCount": 3
 }
 ```
 
-如果不需要合并外挂字幕，省略每个元素的 `srt_urls`：
+如需只合并某一集的部分片段，可在该集的 `episodes[]` 元素中指定起止时间。例如，截取第 10 秒到第 40 秒的片段，无需外挂字幕时省略 `srt_urls`：
 
 ```json
 {
   "id_target": 52467933,
   "target_type": "WORK",
-  "start": null,
-  "end": null
+  "start": 10,
+  "end": 40
 }
 ```
 
@@ -105,7 +103,7 @@ gateway/ve/series/edit/task/video/merge
 }
 ```
 
-这里的 `body` 是合并后作品 ID。与其他常见译制出海任务不同，不需要先把它当作任务 ID 交给 `task/list` 再换取作品 ID；可以直接查询：
+这里的 `body` 是合并后作品 ID，按[视频任务状态查询](./11-work-status-query.md)的作品 ID 查询方式传入 `idWorks`：
 
 ```json
 {
@@ -117,14 +115,15 @@ gateway/ve/series/edit/task/video/merge
 
 ```python
 import hashlib
+import os
 import json
 import time
 
 import requests
 
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -153,17 +152,23 @@ def ghostcut_post(path: str, payload: dict) -> dict:
     response.raise_for_status()
     data = response.json()
     if data.get("code") != 1000:
-        raise RuntimeError(json.dumps(data, ensure_ascii=False, indent=2))
+        raise RuntimeError(
+            f"GhostCut API failed: code={data.get('code')} "
+            f"msg={data.get('msg')} trace={data.get('trace')}"
+        )
     return data
 
 
 def build_episode(work_id, srt_urls=None, start=None, end=None):
+    """start 和 end 为当前作品中的时间点（秒），合并整集时省略。"""
     episode = {
         "id_target": work_id,
         "target_type": "WORK",
-        "start": start,
-        "end": end,
     }
+    if start is not None:
+        episode["start"] = start
+    if end is not None:
+        episode["end"] = end
     if srt_urls:
         episode["srt_urls"] = srt_urls
     return episode
@@ -173,10 +178,8 @@ def create_merge_task(id_series, project_name, episodes, callback=None):
     payload = {
         "clipParamMsRequest": {"idSeries": id_series},
         "data": dumps_body({"episodes": episodes}),
-        "lang": "en",
         "projectName": project_name,
         "resolution": "1080p",
-        "sourceLang": "",
         "videoCount": len(episodes),
     }
     if callback:
@@ -207,7 +210,12 @@ def extract_merged_srt_urls(content):
     if not isinstance(script_data, dict):
         return {}
 
-    return script_data.get("result_info", {}).get("merged_srt_urls", {})
+    info = script_data.get("result_info") or {}
+    if info.get("merged_srt_urls"):
+        return {"merged_srt_urls": info["merged_srt_urls"]}
+    if info.get("merged_tgt_srt_url"):
+        return {"merged_tgt_srt_url": info["merged_tgt_srt_url"]}
+    return {}
 
 
 def wait_for_result(work_id, interval_seconds=300):
@@ -254,19 +262,21 @@ print("merge work id:", merge_work_id)
 
 final_content = wait_for_result(merge_work_id)
 print("videoUrl:", final_content.get("videoUrl"))
-print("merged_srt_urls:", extract_merged_srt_urls(final_content))
+for field, urls in extract_merged_srt_urls(final_content).items():
+    print(f"{field}:", urls)
 ```
 
 ## 结果字段
 
-`/v-w-c/gateway/ve/work/status` 成功后：
+查询 `/v-w-c/gateway/ve/work/status`，确认作品的 `processStatus == 1` 后读取结果。字幕信息位于 `body.content[0].videoScriptProcessDto.data`，如果 `data` 是 JSON 字符串，先用 `json.loads()` 解析。
 
 | 结果 | 字段路径 |
 | --- | --- |
 | 合并后视频 | `body.content[0].videoUrl` |
-| 合并后多语言字幕 | `body.content[0].videoScriptProcessDto.data.result_info.merged_srt_urls` |
+| 合并后多语言字幕 | 解析后的 `result_info.merged_srt_urls`，按语言代码读取 URL。 |
+| 合并后单语言字幕 | 当 `merged_srt_urls` 为空时，读取 `result_info.merged_tgt_srt_url`。 |
 
-`videoScriptProcessDto.data` 通常是 JSON 字符串，需要先执行 `json.loads()`。解析后示意：
+多语言字幕示例：
 
 ```json
 {
@@ -279,6 +289,17 @@ print("merged_srt_urls:", extract_merged_srt_urls(final_content))
 }
 ```
 
+单语言字幕示例：
+
+```json
+{
+  "result_info": {
+    "merged_srt_urls": {},
+    "merged_tgt_srt_url": "https://example.com/merged.ko.srt"
+  }
+}
+```
+
 ## `srt_urls` 使用规则
 
 - `srt_urls` 的键表示字幕语言，值是该集对应语言的字幕 URL。
@@ -287,16 +308,15 @@ print("merged_srt_urls:", extract_merged_srt_urls(final_content))
 - 字幕擦除等作品本身没有新字幕；如果合并结果还需要外挂字幕，应为对应作品传 `srt_urls`。
 - 各集应尽量使用一致的语言集合。某一集缺少某个语言时，不要用其他集字幕或空字符串替代；应确认业务是否允许该语言在这一集缺失。
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户要把同一剧集下多个已有作品拼成长视频时，使用本接口。
+- 待合并作品应来自同一剧集。
 - `episodes[]` 的顺序决定成片顺序，不要按作品 ID 或文件名自行排序。
 - `id_target` 必须填作品 ID。不要填 `task/list.body[].id`、`idSeries` 或 `idMaterialVideo`。
 - 顶层 `data` 必须通过 `json.dumps({"episodes": episodes})` 生成 JSON 字符串。
 - 不要把通用译制出海 `items[] / workDto / videoEditParamsDto` 模板套到本接口。
 - 创建响应的 `body` 已经是合并后作品 ID，可直接调用 `/work/status`。
-- 合并成功后读取 `videoUrl`；只有传了 `srt_urls` 且需要外挂字幕时，才进一步解析 `merged_srt_urls`。
-- `start`、`end` 的时间单位是秒。
+- 合并成功后读取 `videoUrl`；如需外挂字幕，按上方结果字段读取多语言或单语言字幕地址。
 
 ## 相关文档
 

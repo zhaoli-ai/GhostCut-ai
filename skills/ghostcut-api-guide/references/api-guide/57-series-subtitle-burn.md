@@ -102,12 +102,13 @@ Python 调用示例：
 
 ```python
 import hashlib
+import os
 import json
 import requests
 
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -132,7 +133,7 @@ def api_post(path: str, payload: dict) -> dict:
     response.raise_for_status()
     data = response.json()
     if data.get("code") != 1000:
-        raise RuntimeError(f"GhostCut API failed: {data}")
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
     return data
 
 
@@ -192,7 +193,7 @@ result = api_post(
     "/v-w-c/gateway/ve/series/edit/task/subtitle/burn",
     payload,
 )
-print(json.dumps(result, ensure_ascii=False, indent=2))
+print({"code": result.get("code"), "trace": result.get("trace")})
 ```
 
 ## 去文字后视频字幕压制
@@ -207,7 +208,7 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
 }
 ```
 
-`materialWorkIds` 应填写字幕擦除任务产出的可复用作品 ID。先通过 [任务查询](./53-series-edit-task-list.md) 的 `task/list` 查询字幕擦除任务结果，找到对应的最新字幕擦除任务，读取 `body[].id` 作为任务 ID；再按[视频任务状态查询](./11-work-status-query.md)的方式调用 `/work/status` 查询该任务下的作品详情，从响应的 `body.content[].id` 读取作品 ID，并填入 `workDto.materialWorkIds`。
+`materialWorkIds` 应填写字幕擦除任务产出的可复用作品 ID。先通过 [任务查询](./53-series-edit-task-list.md) 的 `task/list` 查询字幕擦除任务结果，找到对应的最新字幕擦除任务，读取 `body[].id` 作为任务 ID；再将它传入[视频任务状态查询](./11-work-status-query.md)的 `idProjects`，从响应的 `body.content[].id` 读取作品 ID，并填入 `workDto.materialWorkIds`。
 
 ## 字幕内容来源
 
@@ -340,9 +341,9 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
 - [任务查询](./53-series-edit-task-list.md)：提交后查询任务处理进度。
 - [异步任务、轮询和回调机制](./15-async-and-callbacks.md)：查看 callback 回调格式、验签、重试、幂等和补偿轮询规则。
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户只要把字幕压到画面上，不需要生成新配音时，用本接口。
+- 仅需将字幕压制到剧集视频画面、不生成新配音时使用本接口。
 - 本功能为异步任务；生产接入推荐传入 `callback` 接收结果，轮询作为查询和补偿兜底。
 - 字幕压制固定使用 `wyTaskType=NO_TTS`，并设置 `wyNeedText=1`。
 - 先查字幕列表确认 `idVeMaterialSrt`，再从字幕素材或业务侧编辑结果组装 `workDto.extraOptions.customer_input.content[]`。

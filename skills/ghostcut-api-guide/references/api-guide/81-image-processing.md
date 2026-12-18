@@ -1,6 +1,6 @@
 # AI 图片处理
 
-> 鬼手剪辑 API 可对图片进行文字识别与擦除、图像多语言文字翻译，并支持对翻译结果进行二次编辑与重新合成。图片处理接口均为异步任务。
+> 支持识别和擦除图片文字、将文字翻译成多种语言，以及对翻译结果进行二次编辑和重新合成。提交图片处理任务后，可通过回调或查询接口获取结果。
 
 ## 调用流程
 
@@ -35,11 +35,12 @@
 
 ```python
 import hashlib
+import os
 import json
 import requests
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -62,7 +63,10 @@ def api_post(path: str, payload: dict) -> dict:
         timeout=30,
     )
     response.raise_for_status()
-    return response.json()
+    data = response.json()
+    if data.get("code") != 1000:
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
+    return data
 ```
 
 ### 2. 创建图片处理任务
@@ -121,7 +125,7 @@ if status == 1:
     image_result = result["body"]["result"]
     print(f"合成结果: {image_result.get('output_url')}")
     print(f"无字底图: {image_result.get('inpaint_url')}")
-elif status == -1:
+elif status < 1:
     print("处理中，请稍后继续查询")
 else:
     print(f"处理失败: {result['body'].get('taskStatusEnum')}")
@@ -131,7 +135,7 @@ else:
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `status` | `number` | 处理状态。`-1`：待处理或处理中；`1`：处理成功；`>1`：处理失败。 |
+| `status` | `number` | `< 1`：待处理或处理中；`1`：处理成功；`> 1`：处理失败。 |
 | `result` | `object` | 图片处理结果对象。常用 `output_url` 表示包含翻译结果并合成后的最终图片 URL，`inpaint_url` 表示仅擦除文字后的无字底图 URL。 |
 | `taskStatusEnum` | `object` | 错误状态的详细枚举信息，处理失败时重点查看。 |
 
@@ -141,12 +145,13 @@ else:
 
 ```python
 import hashlib
+import os
 import json
 import time
 import requests
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -169,7 +174,10 @@ def api_post(path: str, payload: dict) -> dict:
         timeout=30,
     )
     response.raise_for_status()
-    return response.json()
+    data = response.json()
+    if data.get("code") != 1000:
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
+    return data
 
 
 task = api_post("/v-w-c/gateway/ve/image/translate", {
@@ -212,7 +220,7 @@ while True:
 
 ## 仅擦除图片文字
 
-如果用户只需要擦除图片上的文字，不需要翻译和回填，创建任务时传：
+仅擦除图片文字，无需翻译和回填时，创建任务传：
 
 ```python
 payload = {
@@ -244,9 +252,11 @@ auth_result = api_post("/v-w-c/gateway/ve/image/translate/auth/apply", {
     "expireSeconds": 7200,
 })
 
-auth_code = auth_result["body"]
+auth_code = auth_result.get("body")
+if not auth_code:
+    raise RuntimeError("未获取到编辑器授权码")
+# 仅在已授权用户的会话中打开此链接，不要写入日志。
 editor_url = f"https://editor.jollytoday.com/?l=zh&c={auth_code}&PURE"
-print(editor_url)
 ```
 
 请求参数：
@@ -260,9 +270,9 @@ print(editor_url)
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `body` | `string` | 授权 Code，例如 `A-48ca...`。若为空，表示授权失败。 |
+| `body` | `string` | 编辑器临时授权码。为空时表示授权失败。 |
 
-获取 Code 后拼接在线编辑器 URL：
+授权码和编辑器 URL 仅供已授权用户使用。CLI 的 `post` 默认隐藏该授权码；在应用内请直接用接口返回的 `body` 生成编辑器 URL：
 
 ```text
 https://editor.jollytoday.com/?l={语言}&c={授权Code}&PURE
@@ -319,6 +329,7 @@ print(redo_result["body"])
 
 ```json
 {
+  "code": 1000,
   "body": 20842790
 }
 ```
@@ -327,6 +338,7 @@ print(redo_result["body"])
 
 ```json
 {
+  "code": 1000,
   "body": {
     "status": 1,
     "result": {
@@ -337,16 +349,13 @@ print(redo_result["body"])
 }
 ```
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户要处理图片上的文字、擦除图片文字、翻译图片并回填到图中时，使用本功能。
-- 用户给的是本地图片路径时，先按[文件上传](./10-file-upload.md)获取图片 URL，再创建图片处理任务。
-- 图片 URL 不能包含中文字符；如果用户提供的 URL 含中文，应先提醒用户更换或转义为可直接访问的英文 URL。
-- 图片尺寸、大小或格式不满足限制时，不要直接提交任务，应先提醒用户转换图片。
+- 本地图片先按[文件上传](./10-file-upload.md)获取 URL。检查图片尺寸、大小和格式，确保 URL 可直接访问且不含中文字符。
 - `downloadInfo` 和 `extraOptions` 都是 JSON 字符串，不要把对象直接传给接口。
 - 仅擦除文字时传 `translateOn=0`，`tgtLang` 可为空，结果优先读取 `result.inpaint_url`。
 - 翻译并回填时传 `translateOn=1`，需要同时提供 `srcLang` 和 `tgtLang`，结果优先读取 `result.output_url`。
-- 涉及语言代码时，先查[不同功能支持的语言列表](./13-language-support.md)，不要凭常识猜测。
+- 按[不同功能支持的语言列表](./13-language-support.md)选择图片翻译的语言代码。
 - 创建任务成功只表示异步任务已提交，不代表图片已经处理完成；生产接入推荐等待 `callback`，查询 `status` 用于主动查询和补偿兜底，回调验签和幂等规则见[异步任务、轮询和回调机制](./15-async-and-callbacks.md)。
 - 二次微调优先使用官方 Web 精修编辑器；通过 API `redo` 时，应尽量只修改 `translation`、`fill_color`、`stroke_color`、`trans_font_size`。
 

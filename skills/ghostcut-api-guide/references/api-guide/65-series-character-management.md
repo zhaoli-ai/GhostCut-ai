@@ -238,10 +238,8 @@ POST https://api.zhaoli.com/v-w-c/gateway/ve/series_character/copyCharacter
 - [公共音色查询接口](./32-public-voice-characters.md)：获取 `id_ve_voice_character` 和支持语种。
 - [译制出海错误与检查清单](./59-series-edit-errors-and-checklist.md)：排查项目上下文和 ID 混用问题。
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户要创建、维护、删除、恢复、复制或查询剧集角色时，使用本文接口。
-- 用户只需要选择配音音色时，读取公共音色文档；不要为此创建剧集角色。
-- 为经典配音组装角色音色映射时，同时读取本文、AI 配音文档和公共音色文档。
-- 不要根据角色名猜测角色 ID；先查询当前剧集角色列表。
+- 仅选择配音音色时，请查询[公共音色](./32-public-voice-characters.md)，无需新建剧集角色。
+- 经典配音需分别从剧集角色列表和公共音色列表获取角色 ID 和音色 ID，映射方式见[AI 配音](./56-series-dubbing.md)。
 - 不要根据来源剧集角色 ID 推断复制后的目标角色 ID；复制后重新查询。

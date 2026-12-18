@@ -1,6 +1,6 @@
 # Cursor 配置
 
-> 为你的文档工作流配置 Cursor
+> 本文仅供仓库维护者配置写作环境。下文是通用写作模板，其中的示例接口和认证方式不适用于 GhostCut API。
 
 使用 Cursor 帮助编写和维护文档。本指南说明如何配置 Cursor，让它在技术写作任务和 Mintlify 组件使用上得到更好的结果。
 
@@ -419,5 +419,5 @@ description: "Concise description explaining page purpose and value"
 
 ## 相关文档
 
-- [API 总览](./00-api-overview.md)：查看当前项目的文档入口、能力分类和公共调用规则。
-- [完整文档索引](./llms.txt)：查看所有可用页面。
+- [API 总览](../skills/ghostcut-api-guide/references/api-guide/00-api-overview.md)：查看文档入口、能力分类和公共调用规则。
+- [完整文档索引](../skills/ghostcut-api-guide/references/api-guide/llms.txt)：查看所有可用页面。

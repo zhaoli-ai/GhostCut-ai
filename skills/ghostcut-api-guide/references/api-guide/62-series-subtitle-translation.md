@@ -1,6 +1,6 @@
 # 译制出海字幕翻译任务
 
-> 本文补充译制出海的字幕翻译任务。该接口用于把已有字幕翻译成目标语种，并生成新的字幕素材。API 只支持专家版 Agent 字幕翻译流程；产品中的非 Agent 免费字幕翻译流程当前没有开放 API。
+> 本接口使用专家版 Agent 字幕翻译，将剧集已有字幕翻译成目标语言并生成新字幕素材。免费版字幕翻译暂未开放独立 API。
 
 ## 使用流程
 
@@ -22,7 +22,7 @@ AppKey: your_app_key
 AppSign: generated_app_sign
 ```
 
-该接口成功后会返回翻译任务 ID 列表。源文档定价说明为 `5` 点 / `30` 秒，其中提取术语表 `2` 点，翻译字幕 `3` 点。
+提交成功后，接口返回翻译任务 ID 列表。计费示例：每 `30` 秒共 `5` 点，其中提取术语表 `2` 点、翻译字幕 `3` 点。
 
 ### 请求字段
 
@@ -68,7 +68,7 @@ AppSign: generated_app_sign
 | `start` | `Number` | 是 | 开始时间，单位秒。 |
 | `end` | `Number` | 是 | 结束时间，单位秒。 |
 | `source` | `String` | 是 | 原文文本。 |
-| `translation` | `String` | 是 | 初始译文；源文档示例中可先填原文。 |
+| `translation` | `String` | 是 | 初始译文；尚未翻译时可先填原文。 |
 | `character` | `String` | 否 | 角色标记名。 |
 
 从字幕素材的 `slInfo.sl[]` 组装 `sourceSubtitleData[]` 时，按以下映射处理：
@@ -235,7 +235,7 @@ POST https://api.zhaoli.com/v-w-c/gateway/ve/translate/subtitle/confirmTask
 
 ## 翻译结果获取
 
-翻译任务成功后会生成新的字幕素材。Agent 应通过 [字幕素材管理](./61-series-subtitle-materials.md) 查询：
+翻译成功后，通过[字幕素材管理](./61-series-subtitle-materials.md)查询新生成的字幕素材：
 
 ```json
 {
@@ -257,10 +257,9 @@ POST https://api.zhaoli.com/v-w-c/gateway/ve/translate/subtitle/confirmTask
 - [译制出海 AI 配音](./56-series-dubbing.md)：使用译后字幕和角色音色发起配音。
 - [译制出海字幕压制](./57-series-subtitle-burn.md)：把译后字幕压制到视频画面。
 
-## Agent 决策规则
+## 接入注意事项
 
-- 译制出海字幕翻译 API 只支持专家版 Agent 字幕翻译；不要为非 Agent 免费字幕翻译流程编造 API 调用方式。
-- 用户要“翻译字幕”但不是立刻合成视频时，使用本文接口，不要直接调用配音任务。
+- 只需翻译剧集字幕时，无需提交配音任务。
 - 一个目标语种对应 `taskList[]` 中一个独立元素；多语种不要混在同一个任务项里。
 - `translateOptions` 必须是字符串化 JSON。
 - `auto_translate_on=false` 会产生人工审核节点；查到 `stage=3` 后，需要用户或业务系统审核术语库，再调用 `confirmTask` 传 `stage=4`。

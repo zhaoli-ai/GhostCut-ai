@@ -28,11 +28,12 @@
 
 ```python
 import hashlib
+import os
 import json
 import requests
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -55,7 +56,10 @@ def api_post(path: str, payload: dict) -> dict:
         timeout=30,
     )
     response.raise_for_status()
-    return response.json()
+    data = response.json()
+    if data.get("code") != 1000:
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
+    return data
 ```
 
 ### 2. 创建背景音乐去除/分离任务
@@ -97,12 +101,13 @@ print(f"任务创建成功，Work ID: {work_id}")
 
 ```python
 import hashlib
+import os
 import json
 import time
 import requests
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -125,7 +130,10 @@ def api_post(path: str, payload: dict) -> dict:
         timeout=30,
     )
     response.raise_for_status()
-    return response.json()
+    data = response.json()
+    if data.get("code") != 1000:
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
+    return data
 
 
 task = api_post("/v-w-c/gateway/ve/work/free", {
@@ -159,20 +167,20 @@ while True:
     time.sleep(300)
 ```
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户要去除视频背景音乐、分离 BGM、保留人声和环境音时，使用本功能。
+- 分离背景音乐后，结果视频保留人声和环境音。
 - 本功能为异步任务；生产接入推荐使用 `callback` 接收结果，轮询作为查询和补偿兜底。
 - 固定传 `needWanyin=1`、`wyTaskType=NO_TTS`、`wyNeedText=0`、`removeBgAudio=2`。
 - 本功能会输出处理后的视频结果；查询结果时优先读取 `videoUrl`。
-- 如果用户只想全局静音，不是分离背景音乐，不应使用 `removeBgAudio=2`；全局静音对应 `removeBgAudio=1`。
+- 如需全局静音，使用 `removeBgAudio=1`；`removeBgAudio=2` 用于分离背景音乐。
 
 ## 相关文档
 
 - [API 总览](./00-api-overview.md)：查看功能选择入口和主要调用流程。
 - [API 凭证与签名](./02-auth-and-sign.md)：查看公共签名规则和常见鉴权错误。
 - [文件上传](./10-file-upload.md)：本地视频需要先上传并获得临时 URL。
-- [视频语音翻译与重新配音](./31-video-voice-translation.md)：如果用户还需要翻译、重新配音或压制译后字幕，使用视频语音翻译能力。
+- [视频语音翻译与重新配音](./31-video-voice-translation.md)：翻译、重新配音或压制译后字幕。
 - [视频任务状态查询](./11-work-status-query.md)：查询作品处理状态并读取 `videoUrl`。
 - [视频处理状态枚举](./14-video-process-status.md)：根据 `processStatus` 判断是否成功、继续轮询或失败。
 - [异步任务、轮询和回调机制](./15-async-and-callbacks.md)：查看 callback 回调格式、验签、重试和幂等规则。

@@ -83,12 +83,13 @@ Python 调用示例：
 
 ```python
 import hashlib
+import os
 import json
 import requests
 
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -113,7 +114,7 @@ def api_post(path: str, payload: dict) -> dict:
     response.raise_for_status()
     data = response.json()
     if data.get("code") != 1000:
-        raise RuntimeError(f"GhostCut API failed: {data}")
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
     return data
 
 
@@ -151,7 +152,7 @@ result = api_post(
     "/v-w-c/gateway/ve/series/edit/task/subtitle/extract",
     payload,
 )
-print(json.dumps(result, ensure_ascii=False, indent=2))
+print({"code": result.get("code"), "trace": result.get("trace")})
 ```
 
 ## OCR 字幕提取
@@ -217,12 +218,13 @@ Python 调用示例：
 
 ```python
 import hashlib
+import os
 import json
 import requests
 
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -247,7 +249,7 @@ def api_post(path: str, payload: dict) -> dict:
     response.raise_for_status()
     data = response.json()
     if data.get("code") != 1000:
-        raise RuntimeError(f"GhostCut API failed: {data}")
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
     return data
 
 
@@ -295,7 +297,7 @@ result = api_post(
     "/v-w-c/gateway/ve/series/edit/task/subtitle/extract",
     payload,
 )
-print(json.dumps(result, ensure_ascii=False, indent=2))
+print({"code": result.get("code"), "trace": result.get("trace")})
 ```
 
 ## OCR 框选规则
@@ -378,11 +380,11 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
 - [字幕素材管理](./61-series-subtitle-materials.md)：查询 ASR/OCR 产出的字幕素材。
 - [错误与检查清单](./59-series-edit-errors-and-checklist.md)：排查参数缺失或业务校验失败。
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户要从音频人声转写字幕时，用 ASR。
+- 提取剧集视频中的人声台词时使用 ASR。
 - 本功能为异步任务；生产接入推荐传入 `callback` 接收结果，轮询作为查询和补偿兜底。
-- 用户要从画面硬字幕识别字幕时，用 OCR。
+- 识别剧集视频画面上的硬字幕时使用 OCR。
 - OCR 必须提供 `videoInpaintMasks`，且 `videoInpaintMasks[].type` 固定使用 `trans_only_ocr`。框选坐标、点序、时间字段与普通单视频 OCR 规则完全一致。
 - 不需要翻译时，`lang` 与 `sourceLang` 或 `videoInpaintLang` 保持一致。
 - 本模块的 `videoInpaintMasks` 示例是数组对象，不要默认转成 JSON 字符串。

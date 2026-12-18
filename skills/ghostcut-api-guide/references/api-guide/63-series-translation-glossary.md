@@ -42,7 +42,7 @@ AppSign: generated_app_sign
 | `category` | `String` | 否 | 分类，例如 `角色`、`称谓/贬称`。 |
 | `lang` | `String` | 是 | 术语语种 code。 |
 | `idSeries` | `Long` | 是 | 所属项目 ID。 |
-| `sourceType` | `Integer` | 否 | 来源类型，源文档示例传 `0`。 |
+| `sourceType` | `Integer` | 否 | 来源类型，示例传 `0`。 |
 | `idParent` | `Long` | 否 | 原文和译文关联 ID；原文通常传 `0`。 |
 
 请求示例：
@@ -167,10 +167,10 @@ POST https://api.zhaoli.com/v-w-c/gateway/ve/translate/queryListTranslateGlossar
 - [译制出海字幕素材管理](./61-series-subtitle-materials.md)：查询源字幕和译后字幕素材。
 - [译制出海剪辑 API 总览](./51-series-overview.md)：查看完整生命周期。
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户提到“术语库”“角色名固定译法”“人名翻译一致”时，先查或维护本文接口。
+- 翻译前可在术语库中统一角色名、人名和称谓的译法。
 - 创建译文术语前，先创建或查询原文术语，拿到原文 `id` 后再作为译文的 `idParent`。
 - 查询术语表时，`idSeries` 是列表，不是单个数字。
 - 删除术语不要调用物理删除接口；使用更新接口传 `deleted=1`。
-- 翻译任务处于 `stage=3`（等待词表编辑）时，应先让用户或业务系统确认术语，再调用 `confirmTask` 传 `stage=4`。
+- 翻译进入 `stage=3`（等待词表编辑）时，确认术语后再调用 `confirmTask` 传 `stage=4`。

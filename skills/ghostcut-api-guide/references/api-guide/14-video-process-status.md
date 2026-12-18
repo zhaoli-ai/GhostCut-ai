@@ -112,7 +112,6 @@ status = content["processStatus"]
 | `99` | 超出素材时长限制 | `The duration limit of the footage is exceeded` | 当前素材时长上限为 15 分钟。超长视频需先分段，建议每段略小于 15 分钟。 |
 | `100` | 超出素材大小限制 | `The footage size limit is exceeded` | 单文件要求小于 1000M。请先压缩视频，降低文件大小后重新提交。 |
 | `111` | 处理超时 | `Processing timeout` | 可先重试；重试仍失败后联系 GhostCut。 |
-| `1000` | success | `success` | 枚举项中的成功值。实际任务成功通常以 `processStatus == 1` 为准。 |
 
 ## 按处理方式分组
 
@@ -179,11 +178,11 @@ def handle_process_status(content: dict) -> str:
     return "failed_unknown_status"
 ```
 
-## Agent 决策规则
+## 接入注意事项
 
 - 不要只检查接口外层 `code == 1000`。创建任务和查询任务都可能外层成功，但视频任务仍在处理中或失败。
 - 对视频任务，优先读取 `processStatus`。`1` 才是任务成功；小于 `1` 继续轮询；大于 `1` 按状态表处理。
-- 如果失败原因与 URL、视频损坏、时长、大小、字幕时间轴、角色音色、点数或存储空间有关，应提示用户修复输入或资源后重新提交。
+- URL、文件、字幕时间轴或角色配置异常时，先修正输入再提交；点数或存储空间不足时，先补充相应资源。
 - 如果失败原因属于平台处理、算法处理、远程服务发送失败或多次重试仍失败，应提示联系 GhostCut。
 - OCR/ASR 字幕提取成功后通常读取 `srcSrtUrl` / `tgtSrtUrl`；视频类处理成功后通常读取 `videoUrl`。
 

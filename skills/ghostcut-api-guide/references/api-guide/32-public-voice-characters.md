@@ -4,7 +4,7 @@
 
 ## 什么时候调用
 
-当用户需要为[视频语音翻译与重新配音](./31-video-voice-translation.md)选择公共音色时，调用本接口。
+为[视频语音翻译与重新配音](./31-video-voice-translation.md)的经典配音模式选择公共音色时，调用本接口。
 
 常见场景：
 
@@ -41,7 +41,7 @@ AppSign: generated_app_sign
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `body` | `object` / `array` | 业务返回内容。可能是音色列表，也可能是按语言分组后的列表。 |
+| `body` | `object` / `array` | 默认返回音色列表；`groupByLanguage=true` 时按语言分组返回。 |
 | `count` | `number` | 返回条数。不分组时为音色数量，按语言分组时为语言分组数量。 |
 | `code` | `number` | 响应体业务码，`1000` 表示接口调用成功。 |
 | `msg` | `string` | 返回消息。 |
@@ -84,7 +84,7 @@ AppSign: generated_app_sign
 | --- | --- | --- |
 | `voiceType=0` 或 `voiceType=1` | `character_voices[].voice_type=TTS` | 经典基础、经典高级音色都按 `TTS` 提交。 |
 | `voiceType=2` | `character_voices[].voice_type=CLONE` | 超真实音色按 `CLONE` 提交，但仍属于经典模式。 |
-| `body[].id` | `character_voices[].id_ve_voice_character` | 音色角色 ID 的来源。 |
+| `body[].id` | `character_voices[].id_ve_voice_character` | 未分组时直接取音色角色的 `id`。按语言分组时，取组内音色角色的 `id`，不要取语言记录 ID。 |
 | `supportLanguageList[].voiceCharacterLanguage` | 校验目标语言 `lang` | 用于确认该音色是否支持目标语种，不直接写入 `character_voices[]`。 |
 | `supportLanguageList[].voiceCharacterLocale` | 校验目标地区或口音 | 用于筛选或展示口音，不直接写入 `character_voices[]`。 |
 | 需要手动为角色选择音色 | `wyTaskType=FULL`，并传 `character_voices[]` | 这是经典模式。 |
@@ -146,11 +146,12 @@ sk-SK, sl-SI, sv-SE, th-TH, tr-TR, uk-UK, ur-IN, vi-VN, zh-CN, zh-TW
 
 ```python
 import hashlib
+import os
 import json
 import requests
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -180,7 +181,7 @@ def ghostcut_post(path: str, payload: dict) -> dict:
     response.raise_for_status()
     data = response.json()
     if data.get("code") != 1000:
-        raise RuntimeError(f"GhostCut API failed: {data}")
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
     return data
 
 
@@ -241,7 +242,7 @@ for voice in result["body"]:
 | `voiceCharacterLanguage` | `string` | 支持语言，例如 `en`、`ko`。 |
 | `voiceCharacterLocale` | `string` | 地区或口音，例如 `en-US`。 |
 | `demoText` | `string` | 试听文本。 |
-| `demoUrl` | `string` | 试听音频 URL。可用于给用户预览声音。 |
+| `demoUrl` | `string` | 音色试听地址。 |
 
 ## 在配音接口中使用
 
@@ -273,16 +274,14 @@ for voice in result["body"]:
 
 - 先根据视频语音翻译的目标语言 `lang` 查询 `voiceCharacterLanguage`。
 - 如果需要特定口音，再传 `voiceCharacterLocale`，例如 `en-US`、`en-GB`。
-- 按用户偏好筛选 `voiceCharacterSex` 和 `voiceCharacterAge`。
-- 将候选音色的 `voiceCharacterNameZh` / `voiceCharacterNameEn`、`voiceCharacterDescZh` / `voiceCharacterDescEn`、标签和 `demoUrl` 展示给用户选择。
+- 按性别和年龄筛选 `voiceCharacterSex` 和 `voiceCharacterAge`。结合音色名称、描述、标签和 `demoUrl` 试听选择。
 - 选择后，把音色角色对象 `id` 写入 `id_ve_voice_character`。
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户要做视频语音翻译、重新配音，并且没有指定音色 ID 时，先调用本接口查询公共音色。
 - 只有经典模式需要为角色选择公共音色；情感克隆模式由 `wyTaskType=VOICE_CLONE_PRO` 触发，不需要调用本接口挑选角色音色。
 - 查询公共音色时，优先按目标语言 `lang` 过滤 `voiceCharacterLanguage`。
-- 如果用户指定“男声/女声/儿童/青年/中年/老年”，映射到 `voiceCharacterSex` 和 `voiceCharacterAge`。
+- 使用 `voiceCharacterSex` 和 `voiceCharacterAge` 按性别和年龄筛选音色。
 - 返回结果里的音色角色对象 `id` 用于填写配音参数 `id_ve_voice_character`；`supportLanguageList[].id` 是语言记录 ID。
 - 如果需要试听，使用 `supportLanguageList[].demoUrl`。
 - 组装配音参数时，直接设置 `character_voices[].id_ve_voice_character`。

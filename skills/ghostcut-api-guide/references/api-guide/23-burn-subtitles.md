@@ -30,11 +30,12 @@
 
 ```python
 import hashlib
+import os
 import json
 import requests
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -57,7 +58,10 @@ def api_post(path: str, payload: dict) -> dict:
         timeout=30,
     )
     response.raise_for_status()
-    return response.json()
+    data = response.json()
+    if data.get("code") != 1000:
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
+    return data
 ```
 
 ### 2. 创建字幕压制任务
@@ -74,7 +78,7 @@ task = api_post("/v-w-c/gateway/ve/work/free", {
     "wyNeedText": 1,
     "removeBgAudio": 0,
     "wyVoiceParam": '{"font_param":{"style":"tpl-31-1-T","font_size":32,"position":0.8}}',
-    "extraOptions": '{"customer_input_srt":{"source":"https://.../source.srt","translation":"https://.../trans.srt"}}'
+    "extraOptions": '{"customer_input_srt":{"source":"https://example.com/source.srt","translation":"https://example.com/trans.srt"}}'
 })
 
 work_id = task["body"]["dataList"][0]["id"]
@@ -150,12 +154,13 @@ Python 中建议先构造对象，再用 `json.dumps(..., ensure_ascii=False, se
 
 ```python
 import hashlib
+import os
 import json
 import time
 import requests
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -178,7 +183,10 @@ def api_post(path: str, payload: dict) -> dict:
         timeout=30,
     )
     response.raise_for_status()
-    return response.json()
+    data = response.json()
+    if data.get("code") != 1000:
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
+    return data
 
 
 wy_voice_param = {
@@ -247,6 +255,7 @@ while True:
 
 ```json
 {
+  "code": 1000,
   "body": {
     "dataList": [
       {
@@ -261,6 +270,7 @@ while True:
 
 ```json
 {
+  "code": 1000,
   "body": {
     "content": [
       {

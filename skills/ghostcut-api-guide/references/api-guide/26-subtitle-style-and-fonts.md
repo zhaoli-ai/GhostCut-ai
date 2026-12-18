@@ -402,10 +402,10 @@ def build_font_param_config(style: str) -> dict:
 }
 ```
 
-## Agent 决策规则
+## 接入注意事项
 
 - 只需要快速设置字幕位置、字号和样式时，使用 V1.0：`style`、`font_size`、`position`。
-- 用户明确要求字体、阴影、描边、多色背景、字幕区域宽度等细节时，使用 V2.0。
+- 自定义字体、阴影、描边、多色背景或字幕区域宽度时，使用 V2.0。
 - `wyVoiceParam` 是 JSON 字符串；在 Python 中应先构造对象，再用 `json.dumps(..., ensure_ascii=False, separators=(",", ":"))` 转成字符串。
 - 字幕压制或视频配音新字幕没有特别要求时，推荐 `style="tpl-31-1-T"`、`font_size=32`、`position=0.727` 到 `0.8`。
 - V2.0 中 `config`、`fontFileName`、`subtitleLang`、`videoWidth` 要与 `style`、`font_size`、`position` 一起放在 `font_param` 下。

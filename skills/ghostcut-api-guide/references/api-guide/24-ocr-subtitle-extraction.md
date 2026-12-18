@@ -28,11 +28,12 @@
 
 ```python
 import hashlib
+import os
 import json
 import requests
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -55,7 +56,10 @@ def api_post(path: str, payload: dict) -> dict:
         timeout=30,
     )
     response.raise_for_status()
-    return response.json()
+    data = response.json()
+    if data.get("code") != 1000:
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
+    return data
 ```
 
 ### 2. 创建 OCR 字幕提取任务
@@ -167,13 +171,12 @@ OCR 提取模式下，`videoInpaintMasks` 只支持 `trans_only_ocr` 类型：
 
 创建任务拿到 `work_id` 后，按[视频任务状态查询](./11-work-status-query.md)调用 `/v-w-c/gateway/ve/work/status`。本功能在 `processStatus == 1` 时读取 `srcSrtUrl` / `tgtSrtUrl`；如果 `processStatus > 1`，按[视频处理状态枚举](./14-video-process-status.md)排查失败原因。生产接入推荐使用 `callback` 接收结果，轮询作为查询和补偿兜底，规则见[异步任务、轮询和回调机制](./15-async-and-callbacks.md)。
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户要从视频画面里的硬字幕提取 SRT 时，优先使用 OCR 字幕提取。
-- 用户要根据音频中的人声转写字幕时，使用 [ASR 提取视频字幕](./25-asr-subtitle-extraction.md)。
+- 提取画面中的硬字幕使用 OCR；转写音频中的人声使用 [ASR 提取视频字幕](./25-asr-subtitle-extraction.md)。
 - 本功能为异步任务；生产接入推荐使用 `callback` 接收结果，轮询作为查询和补偿兜底。
 - OCR 提取必须传 `videoInpaintMasks`，且框类型必须是 `trans_only_ocr`；不要使用字幕擦除场景的 `remove_only_ocr`。
-- 如果用户不需要翻译，`lang` 必须与 `videoInpaintLang` 保持一致。
+- 无需翻译时，`lang` 必须与 `videoInpaintLang` 保持一致。
 - OCR 字幕提取只产出 SRT 文件，不产出处理后视频；查询结果时读取 `srcSrtUrl` / `tgtSrtUrl`，不要等待 `videoUrl`。
 
 ## 相关文档

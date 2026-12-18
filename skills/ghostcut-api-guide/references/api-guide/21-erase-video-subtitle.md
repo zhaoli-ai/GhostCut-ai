@@ -30,11 +30,12 @@
 
 ```python
 import hashlib
+import os
 import json
 import requests
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -57,7 +58,10 @@ def api_post(path: str, payload: dict) -> dict:
         timeout=30,
     )
     response.raise_for_status()
-    return response.json()
+    data = response.json()
+    if data.get("code") != 1000:
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
+    return data
 ```
 
 ### 2. 创建去文字任务
@@ -80,7 +84,7 @@ print(f"任务创建成功，Work ID: {work_id}")
 | 参数 | 类型 | 说明 |
 | --- | --- | --- |
 | `urls` | `string[]` | 待处理的视频 URL 列表 |
-| `needChineseOcclude` | `number` | 必传，视频擦除功能模式，1：全屏自动擦除（仅支持基础模型） 2：按照 videoInpaintMasks 指定擦除区域（支持多种模型） |
+| `needChineseOcclude` | `number` | 必传，视频擦除功能模式，`1`：全屏自动擦除；`2`：按照 `videoInpaintMasks` 指定擦除区域。各模型支持的模式见[模型选型表](./22-inpaint-masks-supplement.md)。 |
 | `videoInpaintLang` | `string` | 必传，需要去除的文字语言。目前支持 all, zh, en, ja, ko, ar。 |
 | `videoInpaintMasks` | `string` | JSON 字符串形式的视频区域框配置。`needChineseOcclude=2` 时必传，使用方式参考[字幕 mask 补充说明](./22-inpaint-masks-supplement.md)。 |
 | `extraOptions` | `string` | (JSON字符串) 擦除模型。结构如下，{"extra_inpaint_config": {"model": "advanced_lite"}}|
@@ -95,12 +99,13 @@ print(f"任务创建成功，Work ID: {work_id}")
 
 ```python
 import hashlib
+import os
 import json
 import time
 import requests
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -123,7 +128,10 @@ def api_post(path: str, payload: dict) -> dict:
         timeout=30,
     )
     response.raise_for_status()
-    return response.json()
+    data = response.json()
+    if data.get("code") != 1000:
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
+    return data
 
 
 # 1. 创建去文字任务
@@ -168,6 +176,7 @@ while True:
 
 ```json
 {
+  "code": 1000,
   "body": {
     "dataList": [
       {
@@ -182,6 +191,7 @@ while True:
 
 ```json
 {
+  "code": 1000,
   "body": {
     "content": [
       {

@@ -1,4 +1,4 @@
 interface:
   display_name: "GhostCut API 指引"
-  short_description: "面向 Agent 的 GhostCut API 工作流"
-  default_prompt: "Use $ghostcut-api-guide 根据 GhostCut API 指引选择流程并组装有效请求。"
+  short_description: "使用鬼手剪辑 API 处理视频字幕、翻译配音、图片翻译和剧集译制"
+  default_prompt: "请用 $ghostcut-api-guide 帮我选择适合的鬼手剪辑接口，给出请求示例和获取处理结果的方法。"

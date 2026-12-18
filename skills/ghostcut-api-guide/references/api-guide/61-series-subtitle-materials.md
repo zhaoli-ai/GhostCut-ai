@@ -126,7 +126,7 @@ POST https://api.zhaoli.com/v-w-c/gateway/ve/series/srt/list
 
 字幕列表中的最新编辑版本不一定是一个实际 `.srt` 文件。接口返回中的 `slInfo` 是字幕编辑态的 JSON 字符串；`series/srt/create` 请求里可以传 SRT/VTT 文本，但 `series/srt/list` 返回的 `slInfo` 不应按普通 SRT/VTT 文本优先解析。
 
-Agent 应按以下顺序处理：
+按以下顺序读取字幕内容：
 
 1. 如果没有 `slInfo`，或 `slInfo` 不是有效 JSON，使用 `ossUrl` 作为原始字幕文件 URL。
 2. 如果 `slInfo` 是 JSON，且包含 `sl[]`，说明用户在网站编辑过字幕，直接用 `sl[]` 组装 SRT。
@@ -300,11 +300,10 @@ POST https://api.zhaoli.com/v-w-c/gateway/ve/series/srt/copy
 - [译制出海字幕翻译任务](./62-series-subtitle-translation.md)：翻译字幕会生成新的字幕素材。
 - [GhostCut 本地文件上传 API](./10-file-upload.md)：上传本地 SRT 到译制出海项目。
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户给本地 SRT 文件时，优先用 `srt_series` 上传流程。
-- 用户给的是 SRT/VTT 文本内容时，调用 `series/srt/create`。
-- 用户要给 AI 配音或字幕压制指定字幕时，先通过 `series/srt/list` 找到正确的 `idVeMaterialSrt`。
+- 剧集的本地 SRT 文件通过 `srt_series` 上传，SRT/VTT 文本内容通过 `series/srt/create` 创建。
+- 调用 AI 配音或字幕压制原子接口前，可通过 `series/srt/list` 查询对应的 `idVeMaterialSrt`。
 - `idMaterialSrt` 和 `idVeMaterialSrt` 完全等价；后续任务通常使用字段名 `idVeMaterialSrt`，取值可用字幕列表 `body[].id`。
 - 字幕提取或字幕翻译完成后，应通过 `subtitleFrom` 过滤查询产出的字幕素材。
 - 需要把 `slInfo` 转成 SRT 时，优先使用 `sl[]._start`、`sl[]._end` 和 `sl[].src`；缺失时再用 `starting_time`、`duration`、`text` 兜底。不要保留前端编辑字段。

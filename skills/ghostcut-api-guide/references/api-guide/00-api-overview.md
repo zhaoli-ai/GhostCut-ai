@@ -1,14 +1,12 @@
 # GhostCut API 总览
 
-> 本文是 GhostCut API 文档的入口页，用于帮助人或 Agent 判断应该调用哪个功能、先阅读哪个文档，以及哪些公共规则需要在所有功能中复用。具体参数、请求示例和响应字段以各功能文档为准。
-
-首次接入或刚安装 skill 的用户，建议先读[5 分钟快速上手](./01-quickstart.md)，用最小示例跑通凭证、签名、创建视频去文字任务和查询结果。
+首次接入可按[5 分钟快速上手](./01-quickstart.md)获取凭证，提交视频去文字任务并查询结果。已有具体处理需求时，可直接按下表选择接口。
 
 ## 文档编号
 
 | 编号 | 范围 |
 | --- | --- |
-| `00-20` | 通用基础能力。 |
+| `00-20` | 通用基础，含 `00-01` 入口文档。 |
 | `21-50` | 视频 AI 处理能力。 |
 | `51-80` | 译制出海模块。 |
 | `81-90` | 图片 AI 处理能力。 |
@@ -17,7 +15,7 @@
 
 ## 快速选择功能
 
-默认先按普通单视频视频 AI 处理能力路由。只有用户明确提到“译制出海”、短剧/AI 剧出海、剧集、项目级素材、批量剧集处理、`idSeries` 或 `idMaterialVideo` 时，才推荐译制出海模块。电商短视频、普通视频翻译配音、多语言字幕、字幕擦除或字幕压制等泛需求，优先使用 `/v-w-c/gateway/ve/work/free` 的视频 AI 处理方案。
+电商短视频、普通视频翻译配音、字幕擦除和压制使用 `/v-w-c/gateway/ve/work/free`。短剧、AI 剧等需要管理剧集和分集素材的项目，使用[译制出海](./51-series-overview.md)。
 
 | 用户目标 | 优先阅读 | 常用关联文档 |
 | --- | --- | --- |
@@ -37,12 +35,12 @@
 | 翻译视频并生成新配音，同时擦除原视频硬字幕 | [视频语音翻译与重新配音](./31-video-voice-translation.md) | [视频去字幕](./21-erase-video-subtitle.md)、[字幕 mask 补充说明](./22-inpaint-masks-supplement.md) |
 | 为视频配音功能选择公共音色 | [公共音色查询接口](./32-public-voice-characters.md) | [视频语音翻译与重新配音](./31-video-voice-translation.md) |
 | 擦除图片文字、翻译图片并回填到图中、调整图片翻译结果 | [AI 图片处理](./81-image-processing.md) | [文件上传](./10-file-upload.md)、[语言列表](./13-language-support.md) |
-| 处理译制出海剧集、项目素材或批量视频任务 | [译制出海剪辑 API 模块](./51-series-overview.md) | [译制出海项目与视频素材](./60-series-project-and-video-materials.md)、[译制出海字幕素材管理](./61-series-subtitle-materials.md)、[译制出海通用任务结构](./52-series-edit-common-task-structure.md) |
-| 翻译译制出海字幕、维护术语库或审核翻译 | [译制出海字幕翻译任务](./62-series-subtitle-translation.md) | [译制出海翻译术语库](./63-series-translation-glossary.md)、[译制出海字幕素材管理](./61-series-subtitle-materials.md) |
+| 通过原子能力处理译制出海剧集、项目素材或批量视频任务 | [译制出海剪辑 API 模块](./51-series-overview.md) | [译制出海项目与视频素材](./60-series-project-and-video-materials.md)、[译制出海字幕素材管理](./61-series-subtitle-materials.md)、[译制出海通用任务结构](./52-series-edit-common-task-structure.md) |
+| 用一套工作流完成字幕剧或配音剧的端到端处理 | [译制出海工作流](./66-series-workflows.md) | [译制出海剪辑 API 模块](./51-series-overview.md)、[异步任务、轮询和回调机制](./15-async-and-callbacks.md) |
+| 翻译剧集字幕、维护术语库或审核翻译 | [译制出海字幕翻译任务](./62-series-subtitle-translation.md) | [译制出海翻译术语库](./63-series-translation-glossary.md)、[译制出海字幕素材管理](./61-series-subtitle-materials.md) |
 | 创建、查询、更新、删除或复制译制出海剧集角色 | [译制出海剧集角色管理](./65-series-character-management.md) | [译制出海 AI 配音](./56-series-dubbing.md)、[公共音色查询接口](./32-public-voice-characters.md) |
 | 查询不同功能支持哪些语种 | [不同功能支持的语言列表](./13-language-support.md) | 需要语种参数的具体功能文档 |
 | 判断 `processStatus` 状态值、失败原因是什么 | [视频处理状态枚举](./14-video-process-status.md) | [视频任务状态查询](./11-work-status-query.md) |
-| 维护本文档项目的写作规则和 Cursor 配置 | [Cursor 配置](./99-cursor.md) | [完整文档索引](./llms.txt) |
 
 ## 公共基础文档
 
@@ -67,7 +65,7 @@
 5. 生产环境推荐创建任务时传入 `callback`；轮询作为主动查询和补偿兜底，规则见[异步任务、轮询和回调机制](./15-async-and-callbacks.md)。
 6. 需要主动查询时，按[视频任务状态查询](./11-work-status-query.md)读取 `processStatus` 和结果 URL；失败排查见[视频处理状态枚举](./14-video-process-status.md)。
 
-图片处理使用 `/image/translate/query` 查询 `status` 和 `result`，不要套用普通视频的 `/work/status` 流程。译制出海模块通常使用 `idSeries`、`items[]` 和 `task/list`；多作品合并使用独立的 `data.episodes[]` 结构，入口见[译制出海剪辑 API 模块](./51-series-overview.md)。
+图片处理使用 `/image/translate/query` 查询 `status` 和 `result`，不要套用普通视频的 `/work/status` 流程。译制出海原子能力通常使用 `idSeries`、`items[]` 和 `task/list`；多作品合并使用独立的 `data.episodes[]` 结构，端到端字幕剧或配音剧工作流见[译制出海工作流](./66-series-workflows.md)。
 
 ## 常见接口路径
 
@@ -89,6 +87,8 @@
 | `POST /v-w-c/gateway/ve/series/edit/task/...` | 创建译制出海剧集/项目级批量任务 | [译制出海剪辑 API 模块](./51-series-overview.md) |
 | `POST /v-w-c/gateway/ve/series/edit/task/list` | 查询译制出海任务列表和处理进度 | [译制出海任务查询](./53-series-edit-task-list.md) |
 | `POST /v-w-c/gateway/ve/series/edit/task/video/merge` | 将同一剧集下多个已有作品合并成长视频 | [译制出海多作品合并](./64-series-video-merge.md) |
+| `POST /v-w-c/gateway/ve/flow/templates/{flowId}/runs` | 创建译制出海字幕剧或配音剧工作流 | [译制出海工作流](./66-series-workflows.md) |
+| `POST /v-w-c/gateway/ve/flow/production/detail` | 查询译制出海工作流运行状态和节点产物 | [译制出海工作流](./66-series-workflows.md) |
 | `POST /v-w-c/gateway/ve/translate/subtitle` | 创建译制出海字幕翻译任务 | [译制出海字幕翻译任务](./62-series-subtitle-translation.md) |
 | `POST /v-w-c/gateway/ve/series_character/...` | 创建、查询、更新、批量更新或复制剧集角色 | [译制出海剧集角色管理](./65-series-character-management.md) |
 
@@ -98,7 +98,8 @@
 | --- | --- | --- |
 | `videoUrl` / `urls` | 待处理视频、图片或素材 URL | 具体功能文档、[文件上传](./10-file-upload.md) |
 | `downloadInfo` | 图片处理任务中的图片 URL JSON 字符串 | [AI 图片处理](./81-image-processing.md)、[文件上传](./10-file-upload.md) |
-| `idWorks` | 查询普通单视频任务状态时使用的作品 ID 列表 | [视频任务状态查询](./11-work-status-query.md) |
+| `idWorks` | `/work/status` 按作品查询时使用的作品 ID 列表 | [视频任务状态查询](./11-work-status-query.md) |
+| `idProjects` | `/work/status` 按任务查询时使用的 ID 列表，值来自 `task/list.body[].id` | [视频任务状态查询](./11-work-status-query.md) |
 | `pointAssets[].pointBalance` | 当前商户有效点卡资产的剩余点数 | [点卡余额查询](./12-point-balance-query.md) |
 | `processStatus` | 视频处理状态 | [视频处理状态枚举](./14-video-process-status.md) |
 | `status` | 图片处理状态 | [AI 图片处理](./81-image-processing.md) |
@@ -122,24 +123,9 @@
 | `workDto` / `videoEditParamsDto` | 译制出海任务的作品参数和剪辑参数 | [译制出海通用任务结构](./52-series-edit-common-task-structure.md) |
 | `data.episodes[]` | 多作品合并任务中的作品列表；顶层 `data` 必须是 JSON 字符串 | [译制出海多作品合并](./64-series-video-merge.md) |
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户不知道该调用哪个功能时，先读本文，再根据“快速选择功能”跳转。
-- 用户给的是本地文件路径，而目标功能需要 URL 时，先调用[文件上传](./10-file-upload.md)。
-- 创建普通视频处理任务前，先按[素材 URL 与格式要求](./03-media-requirements.md)检查视频格式、URL 字符和批量数量约束。
-- 用户问 API Key、`AppKey`、`AppSecret`、凭证在哪里获取或如何鉴权时，先读[API 凭证与签名](./02-auth-and-sign.md)。
-- 用户问账户余额、点卡余额、可用点数、剩余点数或商户余额时，先读[点卡余额查询](./12-point-balance-query.md)。
-- 用户提到异步任务、轮询策略、callback 回调、`Callback-Sign`、回调重试或幂等时，先查[异步任务、轮询和回调机制](./15-async-and-callbacks.md)。生产接入优先推荐 `callback`，轮询作为查询和补偿兜底。
-- 创建普通单视频处理任务后，不要把 `code=1000` 当作最终成功；必须按[视频任务状态查询](./11-work-status-query.md)继续查询 `processStatus`。
-- 涉及基础剪辑、分辨率、截取、调色、锐化、片头片尾裁剪、加速、滤镜、镜像、缩放或画面移动时，先查[视频基础处理](./27-video-basic-processing.md)。
-- 涉及语言代码时，先查[不同功能支持的语言列表](./13-language-support.md)，不要凭常识猜测。
-- 涉及擦除区域、OCR 区域或坐标时，读[字幕 mask 补充说明](./22-inpaint-masks-supplement.md)。
-- 涉及新字幕外观时，读[字幕样式和字体配置补充](./26-subtitle-style-and-fonts.md)。
-- 涉及视频重新配音且没有音色 ID 时，先查[公共音色查询接口](./32-public-voice-characters.md)。
-- 涉及视频语音翻译、重新配音或译制时，默认优先保留原视频背景音，语音翻译请求使用 `removeBgAudio=0`；只有用户明确要求静音、去背景音乐、不要原声或只保留 AI 语音/环境音时，才改用 `removeBgAudio=1` 或 `2`。
-- 涉及视频语音翻译、重新配音或译制，且原视频画面已有硬字幕时，读[视频语音翻译与重新配音](./31-video-voice-translation.md)中的组合场景；语音翻译和字幕擦除通常在同一次 `/work/free` 请求中组合参数，不要默认拆成两次处理。
-- 涉及图片文字擦除、图片翻译、Image Redo 或图片翻译精修时，先查[AI 图片处理](./81-image-processing.md)。
-- 涉及译制出海、短剧/AI 剧出海、剧集、项目素材、批量剧集任务、`idSeries` 或 `idMaterialVideo` 时，先查[译制出海剪辑 API 模块](./51-series-overview.md)。
-- 涉及剧集角色创建、维护、复制或 `id_ve_character` 时，先查[译制出海剧集角色管理](./65-series-character-management.md)。需要给角色选择音色时，再查[公共音色查询接口](./32-public-voice-characters.md)。
-- 用户未明确提到译制出海或剧集/项目级处理时，不主动推荐译制出海模块；普通视频翻译、配音、电商短视频本地化、字幕擦除和字幕压制默认走视频 AI 处理能力。
-- 本文只做路由和公共规则说明；具体请求体字段和完整代码示例以功能文档为准。
+- 创建任务返回 `code=1000` 表示提交成功。视频作品须等到 `processStatus=1`，图片任务须等到 `status=1` 才能读取结果。
+- 普通视频做[语音翻译](./31-video-voice-translation.md)时，如画面已有硬字幕，可在同一次 `/work/free` 请求中组合字幕擦除参数。保留背景音传 `removeBgAudio=0`。
+- 经典配音可以从[公共音色列表](./32-public-voice-characters.md)选择音色；情感克隆无需选择公共音色。
+- 译制出海的任务 ID、作品 ID 和工作流运行 ID 用途不同，具体查询方式见[视频任务状态查询](./11-work-status-query.md)和[工作流](./66-series-workflows.md)。

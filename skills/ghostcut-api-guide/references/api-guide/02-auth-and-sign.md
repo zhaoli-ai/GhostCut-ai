@@ -14,13 +14,24 @@ GhostCut API 调用前需要准备 `AppKey` 和 `AppSecret`。新用户可按下
 安全建议：
 
 - 不要把真实 `AppKey`、`AppSecret` 写入代码仓库、公开文档或聊天记录。
-- 不要把 `AppSecret` 发给不可信的第三方服务。
-- 本地运行示例脚本时，优先使用环境变量：
+- 不要把 `AppSecret` 发给第三方服务。
+
+## 本地设置环境变量
+
+在 Bash 或 Zsh 的交互式终端中运行下面的命令，然后按提示输入凭证。输入时屏幕不显示字符，按回车确认。变量仅在当前终端及其子进程中生效。
 
 ```bash
-export GHOSTCUT_APP_KEY="your_app_key"
-export GHOSTCUT_APP_SECRET="your_app_secret"
+{
+  printf 'AppKey: '
+  IFS= read -rs GHOSTCUT_APP_KEY
+  printf '\nAppSecret: '
+  IFS= read -rs GHOSTCUT_APP_SECRET
+  printf '\n'
+  export GHOSTCUT_APP_KEY GHOSTCUT_APP_SECRET
+}
 ```
+
+请保留 `examples/.env.example` 中的占位值。使用完毕后，可执行 `unset GHOSTCUT_APP_KEY GHOSTCUT_APP_SECRET` 清除当前终端的变量。
 
 ## 请求头
 
@@ -57,8 +68,9 @@ Python 签名示例：
 ```python
 import hashlib
 import json
+import os
 
-APP_SECRET = "your_app_secret"
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 
 payload = {
     "idWorks": ["521461135"]
@@ -68,18 +80,18 @@ body_str = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 body_md5hex = hashlib.md5(body_str.encode("utf-8")).hexdigest()
 app_sign = hashlib.md5((body_md5hex + APP_SECRET).encode("utf-8")).hexdigest()
 
-print(app_sign)
+# 将 app_sign 放入 AppSign 请求头，不要打印或记录签名。
 ```
 
 ## 使用脚本验证
 
-在 skill 根目录中，可以用随附脚本生成一次签名：
+在 Skill 根目录运行 `sign` 仅计算并打印签名，不验证服务端鉴权。请勿分享签名输出。
 
 ```bash
 python scripts/ghostcut_api.py sign --payload examples/video-inpaint-advanced-lite-fullscreen.payload.json
 ```
 
-也可以发送签名后的请求：
+如需验证鉴权，请先将 `examples/work-status.payload.json` 中的示例 ID 换成自己的作品 ID，再发送查询请求：
 
 ```bash
 python scripts/ghostcut_api.py post --path /v-w-c/gateway/ve/work/status --payload examples/work-status.payload.json
@@ -88,9 +100,27 @@ python scripts/ghostcut_api.py post --path /v-w-c/gateway/ve/work/status --paylo
 如果脚本提示缺少凭证，检查是否已设置：
 
 ```bash
-echo "$GHOSTCUT_APP_KEY"
-echo "$GHOSTCUT_APP_SECRET"
+test -n "$GHOSTCUT_APP_KEY" && echo "GHOSTCUT_APP_KEY is set"
+test -n "$GHOSTCUT_APP_SECRET" && echo "GHOSTCUT_APP_SECRET is set"
 ```
+
+脚本的安全行为：
+
+- `AppSecret` 只从 `GHOSTCUT_APP_SECRET` 环境变量读取，不支持通过命令行参数传入，避免出现在 Shell history 或进程列表中。
+- `upload` 输出 `upload.url` 和 `upload.key`；如果接口返回项目素材 ID，还会输出 `upload.idMaterialVideo` 或 `upload.idMaterialSrt`。临时上传策略和签名不输出。
+- `post`、`task-list` 默认隐藏常见凭证字段；`work-status` 和 `point-balance` 默认输出摘要。输出仍可能包含素材 URL、作品链接或业务标识，请勿直接公开。
+- 脚本只向 `https://api.zhaoli.com` 发送带签名的网关请求。上传文件使用接口返回的 HTTPS 存储地址。
+
+如需在受控本地终端查看完整响应，可对查询命令加 `--raw`。例如，使用已替换作品 ID 的请求体：
+
+```bash
+python scripts/ghostcut_api.py post \
+  --path /v-w-c/gateway/ve/work/status \
+  --payload examples/work-status.payload.json \
+  --raw
+```
+
+`--raw` 会显示未脱敏的原始响应，请勿将其写入共享日志。排查已提交任务时使用查询接口，重复调用创建接口可能产生新任务。
 
 ## 常见鉴权错误
 

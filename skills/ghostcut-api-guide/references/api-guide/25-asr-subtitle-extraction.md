@@ -28,11 +28,12 @@
 
 ```python
 import hashlib
+import os
 import json
 import requests
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -55,7 +56,10 @@ def api_post(path: str, payload: dict) -> dict:
         timeout=30,
     )
     response.raise_for_status()
-    return response.json()
+    data = response.json()
+    if data.get("code") != 1000:
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
+    return data
 ```
 
 ### 2. 创建 ASR 字幕提取任务
@@ -97,12 +101,13 @@ print(f"任务创建成功，Work ID: {work_id}")
 
 ```python
 import hashlib
+import os
 import json
 import time
 import requests
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -125,7 +130,10 @@ def api_post(path: str, payload: dict) -> dict:
         timeout=30,
     )
     response.raise_for_status()
-    return response.json()
+    data = response.json()
+    if data.get("code") != 1000:
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
+    return data
 
 
 task = api_post("/v-w-c/gateway/ve/work/free", {
@@ -160,10 +168,9 @@ while True:
     time.sleep(300)
 ```
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户要从音频中的人声转写字幕时，使用 ASR 字幕提取。
-- 用户要从视频画面里已经存在的硬字幕提取 SRT 时，使用 [OCR 提取视频字幕](./24-ocr-subtitle-extraction.md)。
+- 转写音频中的人声使用 ASR；提取画面中的硬字幕使用 [OCR 提取视频字幕](./24-ocr-subtitle-extraction.md)。
 - 本功能为异步任务；生产接入推荐使用 `callback` 接收结果，轮询作为查询和补偿兜底。
 - ASR 提取固定传 `needWanyin=1`、`wyTaskType=ONLY_ASR`、`wyNeedText=0`。
 - ASR 提取只产出 SRT 文件，不产出处理后视频；查询结果时读取 `srcSrtUrl` / `tgtSrtUrl`，不要等待 `videoUrl`。

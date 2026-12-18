@@ -1,6 +1,6 @@
 # 译制出海错误与检查清单
 
-> 本文整理译制出海剪辑 API 的通用返回结构、常见失败示例和 Agent 提交任务前的检查清单。
+> 本文整理译制出海剪辑 API 的通用返回结构、常见失败示例和提交任务前的检查清单。
 
 ## 通用返回结构
 
@@ -89,7 +89,7 @@
 
 处理建议：
 
-- 检查 `workDto.materialWorkIds` 是否为已有任务生成的可用作品 ID；应先通过 `task/list` 拿到对应任务 ID，再通过 `/work/status` 查询该任务下的作品详情，并从 `body.content[].id` 读取作品 ID。
+- 检查 `workDto.materialWorkIds` 是否为已有任务生成的可用作品 ID；应先通过 `task/list` 拿到对应任务 ID，传入 `/work/status` 的 `idProjects` 查询作品详情，并从 `body.content[].id` 读取作品 ID。
 - 确认对应任务已经成功，而不是仍在处理中或失败。
 - 确认已有作品属于同一剧集；跨剧集复用不要自行假设可用。
 
@@ -176,7 +176,7 @@
 - [字幕翻译任务](./62-series-subtitle-translation.md)：检查翻译任务和人工审核流程。
 - [剧集角色管理](./65-series-character-management.md)：检查剧集角色、角色分页、复制规则和角色 ID 来源。
 
-## Agent 决策规则
+## 接入注意事项
 
 - 外层业务 `code=1000` 表示接口调用成功，不表示任务内所有视频都已处理成功。
 - 译制出海剪辑任务为异步处理；生产接入推荐通过 `callback` 接收结果，任务查询作为主动查询、补偿兜底和排查入口。
@@ -185,4 +185,4 @@
 - 任何失败排查都应保留 `trace`，并同时记录 `idSeries`、任务接口、请求体摘要。
 - 素材未准备完成、缺少 `items`、字幕 ID 不属于当前项目、音色语种不匹配、`materialWorkIds` 不可用是本模块最常见的失败原因。
 - 涉及角色时，额外检查剧集角色 ID 与公共音色 ID 是否被混用；角色管理规则见[译制出海剧集角色管理](./65-series-character-management.md)。
-- 如果用户要串联任务，先通过 `task/list` 确认前序任务已成功，再拿到对应任务的 `body[].id`，并继续调用 `/work/status` 查询该任务下的作品详情；填入 `materialWorkIds` 的作品 ID 来自 `/work/status` 的 `body.content[].id`。
+- 串联任务时，先用 `task/list` 确认前序任务成功，再把 `body[].id` 传给 `/work/status` 的 `idProjects`。后续 `materialWorkIds` 填入查询结果中的作品 ID `body.content[].id`。

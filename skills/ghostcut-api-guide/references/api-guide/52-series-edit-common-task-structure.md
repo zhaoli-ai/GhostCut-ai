@@ -51,13 +51,14 @@ gateway/ve/series/edit/task/audio/separate
 
 ```python
 import hashlib
+import os
 import json
 
 import requests
 
 
-APP_KEY = "your_app_key"
-APP_SECRET = "your_app_secret"
+APP_KEY = os.environ["GHOSTCUT_APP_KEY"]
+APP_SECRET = os.environ["GHOSTCUT_APP_SECRET"]
 BASE_URL = "https://api.zhaoli.com"
 
 
@@ -86,7 +87,7 @@ def ghostcut_post(path: str, payload: dict) -> dict:
     response.raise_for_status()
     data = response.json()
     if data.get("code") != 1000:
-        raise RuntimeError(f"GhostCut API failed: {data}")
+        raise RuntimeError(f"GhostCut API failed: code={data.get('code')} msg={data.get('msg')} trace={data.get('trace')}")
     return data
 ```
 
@@ -97,8 +98,8 @@ def ghostcut_post(path: str, payload: dict) -> dict:
 | `idSeries` | [项目与视频素材](./60-series-project-and-video-materials.md) 的项目创建或项目列表。 | 顶层 `idSeries`、`workDto.idSeries`。 | 剧集或项目 ID，是译制出海任务的主上下文。 |
 | `idMaterialVideo` | [项目与视频素材](./60-series-project-and-video-materials.md) 的视频上传、视频导入或视频列表。 | `items[].idMaterialVideo`。 | 视频素材 ID，必须与 `idSeries` 属于同一项目上下文。 |
 | `idVeMaterialSrt` | [字幕素材管理](./61-series-subtitle-materials.md) 的字幕上传、创建、复制或字幕列表；也可来自字幕提取或字幕翻译后的字幕列表结果。 | `workDto.idVeMaterialSrt`，或作为源字幕 ID 参与字幕翻译。 | 字幕素材 ID。AI 配音和字幕压制中都必须与 `customer_input.content[]` 同时传。 |
-| `task/list.body[].id` | [任务查询](./53-series-edit-task-list.md) 返回。 | 作为 `/v-w-c/gateway/ve/work/status` 的 project/task 查询 ID。 | 这是任务 ID，也可理解为 project id，不是作品 ID。 |
-| `/work/status.body.content[].id` | 使用 `task/list.body[].id` 调用 [视频任务状态查询](./11-work-status-query.md) 后返回。 | 后续任务的 `workDto.materialWorkIds`。 | 这是作品 ID；需要复用字幕擦除、音频分离等前一步处理结果时使用。 |
+| `task/list.body[].id` | [任务查询](./53-series-edit-task-list.md) 返回。 | 填入 `/v-w-c/gateway/ve/work/status` 的 `idProjects`。 | 这是任务 ID，不是作品 ID，不要填入 `idWorks`。 |
+| `/work/status.body.content[].id` | 将 `task/list.body[].id` 传入 `idProjects` 调用 [视频任务状态查询](./11-work-status-query.md) 后返回。 | 后续任务的 `workDto.materialWorkIds`；按作品查询时传入 `idWorks`。 | 这是作品 ID；需要复用字幕擦除、音频分离等前一步处理结果时使用。 |
 | `id_ve_character` | 从字幕内容 `slInfo.sl[].id_ve_character` 提取；已接入角色列表时，也可从角色列表结果获取。 | `customer_input.content[].id_ve_character`、`character_voices[].id_ve_character`。 | 角色 ID，用于把字幕句子和经典模式音色配置关联起来。 |
 | `character` | 从字幕内容 `slInfo.sl[].character` 提取；也可使用业务编辑后的角色名。 | `customer_input.content[].character`、`character_voices[].character`。 | 角色名应与 `id_ve_character` 对应。 |
 | `id_ve_voice_character` | [公共音色查询接口](./32-public-voice-characters.md) 返回的音色角色对象 `body[].id`。 | `character_voices[].id_ve_voice_character`。 | 经典模式手动选音色时使用；`voice_type=TTS` 和 `voice_type=CLONE` 都使用该字段。 |
@@ -289,7 +290,7 @@ def ghostcut_post(path: str, payload: dict) -> dict:
 }
 ```
 
-`materialWorkIds` 用于复用已有作品结果，不是视频素材 ID。查询前一步任务结果时，先找到对应的最新任务记录，读取 `task/list` 返回对象 `body[].id` 作为任务 ID；再按[视频任务状态查询](./11-work-status-query.md)的方式调用 `/work/status` 查询该任务下的作品详情，读取 `body.content[].id` 作为作品 ID，并填入后续任务的 `workDto.materialWorkIds`。该作品必须可用，否则会出现业务校验失败。
+`materialWorkIds` 用于复用已有作品结果，不是视频素材 ID。查询前一步任务结果时，先找到对应的最新任务记录，读取 `task/list` 返回对象 `body[].id` 作为任务 ID；再将它传入[视频任务状态查询](./11-work-status-query.md)的 `idProjects`，读取 `body.content[].id` 作为作品 ID，并填入后续任务的 `workDto.materialWorkIds`。该作品必须可用，否则会出现业务校验失败。
 
 ## 相关文档
 
@@ -300,7 +301,7 @@ def ghostcut_post(path: str, payload: dict) -> dict:
 - [异步任务、轮询和回调机制](./15-async-and-callbacks.md)：查看 callback 回调格式、验签、重试、幂等和补偿轮询规则。
 - [错误与检查清单](./59-series-edit-errors-and-checklist.md)：提交前检查参数完整性。
 
-## Agent 决策规则
+## 接入注意事项
 
 - 本文覆盖的五类任务以 `items[]` 为核心；每个视频一个 `items[]` 元素。
 - 上述规则只适用于本文列出的五类任务；多作品合并必须使用其独立的 `data.episodes[]` 结构。
@@ -311,7 +312,8 @@ def ghostcut_post(path: str, payload: dict) -> dict:
 - `videoEditParamsDto.type` 固定传 `WORK`。
 - 普通任务参数优先放到 `items[]` 元素内的 `workDto` 和 `videoEditParamsDto`，不要同时在顶层和 `items[]` 元素内重复放不一致的值。
 - `sourceLang`、`lang` 可以在顶层和 `videoEditParamsDto` 中同时出现，确保二者语义一致。
-- 本模块示例中，`workDto.extraOptions`、`videoEditParamsDto.wyVoiceParam` 可直接传对象；去字或 OCR 任务中的 `videoEditParamsDto.videoInpaintMasks` 可直接传数组。不要默认套用普通单视频接口里的 JSON 字符串写法。译制出海 AI 配音前先判断原素材是否已无硬字幕、是否已通过 `materialWorkIds` 复用字幕擦除后作品；如果两者都不是，应询问用户是否需要先创建字幕擦除任务。
+- 译制出海原子接口中的 `workDto.extraOptions`、`videoEditParamsDto.wyVoiceParam` 使用对象，`videoEditParamsDto.videoInpaintMasks` 使用数组。普通视频 `/work/free` 的同名参数使用 JSON 字符串。
+- 原素材无硬字幕或已通过 `materialWorkIds` 复用擦除后的作品时，可直接配音。否则请先确认是否需要擦除原字幕。
 - 配音模式分为经典模式和情感克隆模式：经典模式使用 `wyTaskType=FULL` 并手动传 `character_voices[]`；情感克隆模式使用 `wyTaskType=VOICE_CLONE_PRO`，不要把 `voice_type=CLONE` 当成情感克隆模式。
-- 不要把 `task/list` 的 `body[].id` 直接当成作品 ID；它是任务 ID，需要再调用 `/work/status` 查询。
+- 不要把 `task/list` 的 `body[].id` 直接当成作品 ID；它是任务 ID，需要传入 `/work/status` 的 `idProjects` 查询。
 - 不要用 `idMaterialVideo` 代替 `workDto.materialWorkIds`。

@@ -1,11 +1,11 @@
 ---
 name: ghostcut-api-guide
 slug: ghostcut-ai-skill
-displayName: GhostCut鬼手剪辑-助力短剧ai剧视频出海
-version: 1.0.11
-summary: GhostCut API 指引 Skill 面向视频译制、内容出海和多媒体本地化场景，帮助 AI Agent 调用 GhostCut 完成字幕提取、字幕擦除、翻译配音、背景音乐处理、批量合成与字幕压制等流程。同时覆盖图片翻译、图片文字擦除等图像处理能力。Powered by GhostCut.
+displayName: GhostCut 鬼手剪辑 API 指引
+version: 1.0.12
+summary: 根据视频、图片或剧集处理需求选择鬼手剪辑 API，生成请求示例，查询任务进度并获取结果。
 license: MIT
-description: GhostCut API 指引 Skill 面向视频译制、内容出海和多媒体本地化场景，帮助 AI Agent 调用 GhostCut 完成字幕提取、字幕擦除、翻译配音、背景音乐处理、批量合成与字幕压制等流程。同时覆盖图片翻译、图片文字擦除等图像处理能力。Powered by GhostCut.
+description: 使用 GhostCut 鬼手剪辑 API 提取、擦除或压制字幕，翻译视频语音并配音，分离背景音乐，翻译或擦除图片文字，以及批量译制短剧和 AI 剧。支持素材上传、请求签名、点卡余额查询、异步回调和作品下载地址查询。
 ---
 
 # GhostCut API 指引
@@ -32,6 +32,7 @@ description: GhostCut API 指引 Skill 面向视频译制、内容出海和多�
 - `references/api-guide/14-video-process-status.md`：`processStatus` 与公共错误码。
 - `references/api-guide/15-async-and-callbacks.md`：异步任务、轮询策略、callback 回调格式、`Callback-Sign` 验签、重试和幂等规则。
 - `references/api-guide/51-series-overview.md`：译制出海模块入口。
+- `references/api-guide/66-series-workflows.md`：译制出海工作流，串联剧集/素材准备、字幕剧和配音剧工作流、运行状态与最终作品。
 - `references/api-guide/52-series-edit-common-task-structure.md`：译制出海通用请求结构、字段来源和 Python 提交通用模板。
 - `references/api-guide/53-series-edit-task-list.md`：译制出海 `task/list` 任务查询。
 - `references/api-guide/59-series-edit-errors-and-checklist.md`：译制出海错误示例和提交前检查。
@@ -65,6 +66,7 @@ description: GhostCut API 指引 Skill 面向视频译制、内容出海和多�
 
 译制出海功能：
 
+- 工作流：`66-series-workflows.md`，端到端字幕剧 `flowId=44` 和配音剧 `flowId=47`。
 - 字幕提取：`54-series-subtitle-extract.md`。
 - 字幕擦除：`55-series-subtitle-inpaint.md`。
 - AI 配音：`56-series-dubbing.md`。
@@ -80,15 +82,17 @@ description: GhostCut API 指引 Skill 面向视频译制、内容出海和多�
 ## 使用流程
 
 1. 新用户首次上手或想先跑通最小闭环时，先读 `01-quickstart.md`，可使用 `examples/video-inpaint-advanced-lite-fullscreen.payload.json` 创建视频去文字任务。
-2. 先判断用户要调用的是普通单视频 API，还是译制出海模块。默认优先使用普通单视频 API；只有用户明确提到“译制出海”、短剧/AI 剧出海、剧集、项目级素材、批量剧集处理、`idSeries` 或 `idMaterialVideo` 时，才推荐译制出海模块。
-3. 普通单视频任务先读 `00-api-overview.md`；签名鉴权问题读 `02-auth-and-sign.md`；素材 URL、格式和上传约束读 `03-media-requirements.md`；译制出海任务先读 `51-series-overview.md`。
+2. 先按素材区分图片和视频。普通视频翻译和配音默认用视频 AI 处理接口；只有明确涉及译制出海、短剧或 AI 剧出海、剧集项目、`idSeries` 或 `idMaterialVideo` 时，才推荐译制出海模块。仅提到“工作流”不代表需要剧集处理。
+3. 普通视频读 `00-api-overview.md`，图片读 `81-image-processing.md`；签名鉴权读 `02-auth-and-sign.md`，素材约束读 `03-media-requirements.md`。译制出海先按 `51-series-overview.md` 选择 API 上传下载配合网页编辑，或全流程 API 处理。使用剧集工作流模板时读 `66-series-workflows.md`。
 4. 组装参数前必须阅读对应功能文档，不要从记忆推断接口路径或字段名。
 5. 保持文档中的请求层级。常规译制出海剪辑任务使用 `items[]`、`workDto`、`videoEditParamsDto`；多作品合并使用 JSON 字符串 `data` 中的 `episodes[]`。
 6. 如果用户提供本地文件路径，先读 `10-file-upload.md` 完成上传；任务创建接口通常需要 URL 或素材 ID，不直接接收本地路径。
 7. 涉及语言字段时，读 `13-language-support.md`，不要凭常识猜测语言代码。
 8. 按正确流程查询状态和结果：
+   - 图片任务：从创建响应 `body` 读取图片任务 ID，调用 `/image/translate/query` 查询 `status` 和 `result`。
    - 普通单视频任务：创建任务后拿作品 ID，再调用 `/v-w-c/gateway/ve/work/status`。
-   - 译制出海任务：先调用 `task/list`；如果需要作品 ID、播放地址或作品详情，用 `task/list.body[].id` 作为 project/task ID 调用 `/v-w-c/gateway/ve/work/status`，再从 `body.content[].id` 读取作品 ID。
+   - 译制出海原子任务：先调用 `task/list`；如果需要作品 ID、播放地址或作品详情，把 `task/list.body[].id` 放入 `idProjects` 调用 `/v-w-c/gateway/ve/work/status`，再从 `body.content[].id` 读取作品 ID。已知作品 ID 时，放入 `idWorks` 查询。
+   - 译制出海工作流：用创建响应的 `flowRunId` 查询 `/flow/production/detail`。工作流成功后，递归筛选 `video_translation` 节点中 `itemType=VE_WORK` 且 `finalStatus=SUCCEEDED` 的 `itemId`，用 `idWorks` 查询最终视频地址。
 
 ## 快速路由
 
@@ -103,9 +107,10 @@ description: GhostCut API 指引 Skill 面向视频译制、内容出海和多�
 - 用户要了解异步任务、轮询策略、callback 回调、`Callback-Sign` 验签、重试或幂等：读 `15-async-and-callbacks.md`。生产接入优先推荐 `callback`，轮询作为主动查询和补偿兜底。
 - 用户要做视频基础剪辑、截取、分辨率、智能优化、滤镜、镜像、缩放或画面移动：读 `27-video-basic-processing.md`。
 - 用户要做视频语音翻译、译制或重新配音：读 `31-video-voice-translation.md`；默认使用 `removeBgAudio=0` 保留原视频背景音。只有用户明确要求静音、不要原声、去背景音乐或只保留 AI 语音/环境音时，才改用 `removeBgAudio=1` 或 `2`。如果原视频画面已有硬字幕，读组合场景；语音翻译和字幕擦除通常在同一次 `/work/free` 请求中组合参数，不要默认拆成两次处理。
-- 用户只说视频翻译、视频配音、电商短视频、本地化、多语言字幕、去字幕或字幕压制，但没有明确说“译制出海”、短剧/AI 剧出海、剧集、项目级素材或 `idSeries`：默认走普通单视频视频 AI 处理文档，不主动推荐译制出海方案。
-- 用户要查询译制出海任务：读 `53-series-edit-task-list.md`，需要实际查询时可用 `scripts/ghostcut_api.py task-list`。
-- 用户要基于前序译制出海结果继续处理：先查 `task/list` 拿任务 ID，再查 `/work/status` 拿 `body.content[].id` 作为作品 ID。
+- 用户只说视频翻译、视频配音、电商短视频、本地化、多语言字幕、去字幕或字幕压制，但没有明确说“译制出海”、短剧/AI 剧出海、剧集、项目级素材或 `idSeries`：默认走普通单视频 AI 处理文档，不主动推荐译制出海方案。
+- 用户要查询译制出海原子任务：读 `53-series-edit-task-list.md`，需要实际查询时可用 `scripts/ghostcut_api.py task-list`。
+- 用户要使用译制出海工作流、短剧工作流、字幕剧或配音剧：读 `66-series-workflows.md`。字幕剧固定使用 `flowId=44`，配音剧固定使用 `flowId=47`；创建后保存 `flowRunId`，用 `/flow/production/detail` 查询最终 `VE_WORK`。
+- 用户要基于前序译制出海原子任务结果继续处理：先查 `task/list` 拿任务 ID，传入 `/work/status` 的 `idProjects`，再取 `body.content[].id` 作为作品 ID。
 - 用户要把同一剧集下多个已有作品合成长视频：读 `64-series-video-merge.md`；按 `data.episodes[]` 顺序提交作品 ID。创建响应 `body` 已是合并后作品 ID，可直接查询 `/work/status`。
 - 用户要创建、查询、更新、删除、恢复或复制译制出海剧集角色：读 `65-series-character-management.md`；角色列表对象的 `id` 对应 `id_ve_character`。
 - 用户要译制出海配音：至少读 `51-series-overview.md`、`52-series-edit-common-task-structure.md`、`56-series-dubbing.md`；涉及音色时读 `32-public-voice-characters.md`；涉及字幕样式时读 `26-subtitle-style-and-fonts.md`。
@@ -114,12 +119,12 @@ description: GhostCut API 指引 Skill 面向视频译制、内容出海和多�
 ## 强规则
 
 - GhostCut 网关接口的响应体业务成功码统一按 `code == 1000` 判断；不要把 HTTP 200 与响应体业务 `code` 混淆。
-- 不要把 `task/list.body[].id` 当成作品 ID。它是任务 ID，也可理解为 project ID。
+- `/work/status` 的 `idWorks` 只传作品 ID；`task/list.body[].id` 是任务 ID，应传入 `idProjects`，不要混用。
 - 后续译制出海任务需要 `workDto.materialWorkIds` 时，取 `/work/status.body.content[].id`。
 - 多作品合并不使用 `items[]`、`workDto` 或 `videoEditParamsDto`；顶层 `data` 必须是包含 `episodes[]` 的 JSON 字符串。
 - 不要把 `idRelation` 当成业务字段使用。
 - 没有明确译制出海意图时，不推荐译制出海模块；普通视频翻译、配音、字幕擦除、字幕压制、电商短视频本地化等泛需求默认使用 `/v-w-c/gateway/ve/work/free` 的视频 AI 处理方案。
-- 译制出海 AI 配音和字幕压制中，`workDto.idVeMaterialSrt` 和 `workDto.extraOptions.customer_input.content[]` 都要传；不能完全不传字幕，也不要只传其中一个。
+- 译制出海的 AI 配音和字幕压制原子接口同时传 `workDto.idVeMaterialSrt` 和 `workDto.extraOptions.customer_input.content[]`。工作流按 `66-series-workflows.md` 配置已有字幕 `source_srt`、`target_srts` 或字幕生成节点，不套用原子接口的请求结构。
 - `workDto.idVeMaterialSrt` 来自译制出海字幕素材：本地 SRT 上传的 `body.idMaterialSrt`、`series/srt/create` 的 `body.id`、字幕提取/字幕翻译后通过 `series/srt/list` 查询到的 `body[].id`，或字幕复制/字幕列表查询返回的 `body[].id`。
 - 经典配音模式使用 `wyTaskType=FULL`，并传 `character_voices[]`。
 - 情感克隆模式使用 `wyTaskType=VOICE_CLONE_PRO`，不传 `character_voices[]`。
@@ -135,14 +140,16 @@ description: GhostCut API 指引 Skill 面向视频译制、内容出海和多�
 
 ## 可用脚本
 
-脚本位于 `scripts/`，用于减少重复签名、上传和查询代码。运行脚本前先按 `02-auth-and-sign.md` 获取凭证并设置环境变量；不要把真实密钥写入文档或提交到仓库。
+脚本位于 `scripts/`，用于减少重复签名、上传和查询代码。运行脚本前先按 `02-auth-and-sign.md` 获取凭证并设置环境变量；`AppSecret` 只通过环境变量提供，不要把真实密钥写入命令行、文档、日志或提交到仓库。脚本默认隐藏响应中的凭证字段，只有在受控本地终端排查问题时才使用 `--raw`。
 
 常用命令：
 
 - `python scripts/ghostcut_api.py sign --payload payload.json`：为 JSON 请求体生成 `AppSign`。
 - `python scripts/ghostcut_api.py post --path /v-w-c/gateway/ve/work/status --payload payload.json`：发送签名后的 GhostCut JSON 请求。
-- `python scripts/ghostcut_api.py upload --file /path/input.mp4 --material-file-type video`：上传本地文件，输出 URL 和 OSS key。
-- `python scripts/ghostcut_api.py work-status 521461135`：查询 `/v-w-c/gateway/ve/work/status` 并汇总状态和常见结果 URL。
+- `python scripts/ghostcut_api.py upload --file /path/input.mp4 --material-file-type video`：输出 `upload.url`、`upload.key` 和接口返回的素材 ID（如有），不输出临时上传凭证。
+- `python scripts/ghostcut_api.py work-status --work-ids 521461135`：通过 `idWorks` 查询作品状态和常见结果 URL；兼容原写法 `work-status 521461135`。
+- `python scripts/ghostcut_api.py work-status --project-ids 10001`：将 `task/list.body[].id` 传入 `idProjects`，查询该任务下的作品。
+- `python scripts/ghostcut_api.py export-tts 521461135 --output ./tts_meta.xlsx`：查询作品并将 `tts_meta_result` 导出为 Excel；需要安装 `openpyxl`。
 - `python scripts/ghostcut_api.py point-balance`：查询当前 `AppKey` 对应商户的点卡余额。
 - `python scripts/ghostcut_api.py task-list --id-series 10001 --task-type-in SERIES_CLIP2 SERIES_CLIP3`：查询译制出海任务列表。
 
@@ -159,12 +166,19 @@ description: GhostCut API 指引 Skill 面向视频译制、内容出海和多�
 - `python scripts/sync_api_guide.py --check --source /path/to/api-guide`：如另有外部源文档目录，显式指定后对比它与 skill 快照是否一致。
 - `python scripts/sync_api_guide.py --source /path/to/api-guide`：如另有外部源文档目录，显式指定后同步到 skill 快照。
 
+## 面向用户的回答
+
+- 先说明与目标相关的操作、实际进度或结果。仅在需要时提供任务 ID、作品 ID、结果链接和下一步；提交成功不能写成处理完成。
+- 说明接口或提供示例时，区分必传、可选、推荐值和服务端默认值。未知条件明确指出，不能从示例推断必填性。
+- 缺凭证时，引导用户到[用户中心](https://cn.jollytoday.com/center/)的 API secret key 栏获取并在本地设置。不要要求在对话中发送密钥。
+- 不转述内部选文档规则、维护记录或排查过程。不要直接粘贴原始响应、凭证、签名、上传策略或临时授权码。故障排查只提供必要的状态、错误原因和追踪号。
+
 ## 文档编写与维护
 
-更新随附 API 指引时，保持面向 Agent 的写法：
+随附 API 指引供开发者直接阅读：
 
-- 推荐稳定章节顺序：检查清单、使用流程、关键字段、请求体、完整 Python 示例、结果查询、Agent 决策规则、相关文档。
-- Python 示例要能直接复制：包含 imports、凭证占位、签名函数、请求体、POST 调用和结果打印。
+- 推荐章节顺序：检查清单、使用流程、关键字段、请求体、完整 Python 示例、结果查询、接入注意事项、相关文档。
+- Python 示例从环境变量获取凭证，标明示例值和依赖，仅展示完成当前操作所需的结果字段。
 - 避免猜测性措辞、未完成占位、内部历史表述，以及业务流程中用不到的字段解释。
 - 长表格和通用规则优先链接到共享文档，不要在多个功能文档里重复维护字幕样式、语言列表、状态枚举或遮罩框规则。
 - 当前随附 API 指引直接维护在 `references/api-guide/`。只有存在外部源文档目录时，才使用 `sync_api_guide.py --source /path/to/api-guide` 做对比或同步。

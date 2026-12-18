@@ -1,89 +1,31 @@
-# GhostCut-ai
+# GhostCut 鬼手剪辑 API 指引
 
-GhostCut-ai contains Agent-oriented skills and reference material for using GhostCut APIs.
+使用 `ghostcut-api-guide`，可以在 Codex、Claude Code、Cursor 或 OpenCode 中生成 GhostCut API 请求、提交任务并查询结果。
 
-当前仓库主要提供一个 Agent Skill：
+## 安装与试用
 
-```text
-skills/ghostcut-api-guide/
-```
+1. 按[安装说明](./skills.md)为当前工具安装 Skill。
+2. 在[用户中心](https://cn.jollytoday.com/center/)的 `API secret key` 栏获取凭证，按[签名与鉴权](./skills/ghostcut-api-guide/references/api-guide/02-auth-and-sign.md)在本地设置环境变量。
+3. 按[5 分钟快速上手](./skills/ghostcut-api-guide/references/api-guide/01-quickstart.md)用演示视频提交去文字任务，查询进度并下载成片。
 
-这个 skill 面向 Codex、Claude Code、Cursor、OpenCode 等支持 Agent Skills 的工具使用，帮助 Agent 选择 GhostCut API 调用流程、组装请求体、解释参数、查询任务状态、处理异步轮询和 callback 回调。具体能力清单以 skill 内的 API 索引为准。
-
-## 目录结构
+也可以直接向 Agent 发送以下安装请求：
 
 ```text
-skills/
-└── ghostcut-api-guide/
-    ├── SKILL.md
-    ├── agents/
-    │   └── openai.yaml
-    ├── examples/
-    │   ├── .env.example
-    │   ├── image-translate.payload.json
-    │   ├── video-inpaint-advanced-lite-fullscreen.payload.json
-    │   └── work-status.payload.json
-    ├── references/
-    │   ├── index.md
-    │   ├── sample-assets.md
-    │   └── api-guide/
-    └── scripts/
-        ├── ghostcut_api.py
-        └── sync_api_guide.py
+请访问 https://raw.githubusercontent.com/zhaoli-ai/GhostCut-ai/main/skills.md 并按说明为我安装 ghostcut-api-guide。
 ```
 
-## 信息分工
+## 常用功能
 
-为了减少重复维护，`README.md` 只做仓库总览和入口路由。安装命令、Agent 运行规则、API 参数、示例素材和脚本用法分别由下面文档维护：
-
-| 内容 | 维护位置 |
+| 处理目标 | 接口文档 |
 | --- | --- |
-| 安装、更新、手动复制、给 Agent 的安装提示词 | `skills.md` |
-| 安装后 Agent 必须遵守的路由规则、强规则和维护规则 | `skills/ghostcut-api-guide/SKILL.md` |
-| API 文档分类和功能索引 | `skills/ghostcut-api-guide/references/api-guide/llms.txt`、`skills/ghostcut-api-guide/references/index.md` |
-| 新用户最小闭环 | `skills/ghostcut-api-guide/references/api-guide/01-quickstart.md` |
-| API 凭证获取、鉴权和签名 | `skills/ghostcut-api-guide/references/api-guide/02-auth-and-sign.md` |
-| 视频、图片、SRT 的格式和 URL 约束 | `skills/ghostcut-api-guide/references/api-guide/03-media-requirements.md` |
-| 没有素材时可用的演示视频、图片 URL | `skills/ghostcut-api-guide/references/sample-assets.md` |
-| 可复制请求体和辅助脚本用法 | `skills/ghostcut-api-guide/examples/README.md`、`skills/ghostcut-api-guide/SKILL.md` |
+| 擦除视频文字、提取或压制字幕 | [视频 AI 处理](./skills/ghostcut-api-guide/references/index.md#视频-ai-处理) |
+| 翻译视频语音、使用自有译文配音 | [视频语音翻译与重新配音](./skills/ghostcut-api-guide/references/api-guide/31-video-voice-translation.md) |
+| 擦除图片文字、翻译图片、微调译文和排版 | [图片 AI 处理](./skills/ghostcut-api-guide/references/api-guide/81-image-processing.md) |
+| 批量译制短剧或 AI 剧 | [译制出海接入模式](./skills/ghostcut-api-guide/references/api-guide/51-series-overview.md#接入模式) |
+| 上传素材、查询余额、接收回调或查询作品 | [通用基础](./skills/ghostcut-api-guide/references/index.md#通用基础) |
 
-## 安装入口
-
-推荐把安装入口发给 Agent，让它按说明安装：
-
-```text
-请访问 https://raw.githubusercontent.com/zhaoli-ai/GhostCut-ai/main/skills.md 并按说明为我安装 GhostCut AI Skills。
-```
-
-如果网络无法访问 `raw.githubusercontent.com`，打开 GitHub 页面阅读同一份说明：
-
-```text
-https://github.com/zhaoli-ai/GhostCut-ai/blob/main/skills.md
-```
-
-安装、更新、指定 Agent 和手动复制说明都维护在 `skills.md`。
-
-## 快速上手
-
-安装后先阅读 `skills/ghostcut-api-guide/references/api-guide/01-quickstart.md`。它会引导你完成获取凭证、设置环境变量、提交“视频去文字 / 高擦 Lite / 1 个全屏框选范围”任务，以及查询处理结果的最小闭环。
-
-如果只想查看能力分类和文档索引，先读 `skills/ghostcut-api-guide/references/api-guide/llms.txt`。
-
-## 能力范围
-
-具体能力分类和功能清单以 `skills/ghostcut-api-guide/references/api-guide/llms.txt` 和 `skills/ghostcut-api-guide/references/index.md` 为准。
-
-## 维护建议
-
-更新 API 文档或 skill 时，优先修改对应的单一维护位置，不要把同一条规则复制到多个入口文档。提交前重点检查：
-
-- `skills.md` 是否仍只承担安装、更新和分发入口。
-- `skills/ghostcut-api-guide/SKILL.md` 是否仍只承担安装后的 Agent 运行规则。
-- `references/api-guide/llms.txt` 和 `references/index.md` 的分类是否一致。
-- 示例素材 URL 是否只在 `references/sample-assets.md` 和必要的可复制示例中维护。
-- 真实 `AppKey`、`AppSecret`、`.env`、本地缓存和临时文件没有进入仓库。
+更多接口见[完整目录](./skills/ghostcut-api-guide/references/index.md)。可直接查看[示例素材](./skills/ghostcut-api-guide/references/sample-assets.md)和[请求示例](./skills/ghostcut-api-guide/examples/README.md)。
 
 ## 重要说明
 
-本仓库的使用边界和安装入口见 `skills.md`。
-本技能会代你调用 GhostCut API，产生的费用由你的账号承担。AI 生成的内容不保证完全准确，用于重要决策前请自行判断。请妥善保管 API Key。本项目仅供体验和参考，不提供任何可用性或稳定性保证。
+实际调用 GhostCut API 产生的费用由你的账号承担。请妥善保管 API 凭证，并在提交前核对生成的请求参数。本项目仅供体验和参考，不提供可用性或稳定性保证。

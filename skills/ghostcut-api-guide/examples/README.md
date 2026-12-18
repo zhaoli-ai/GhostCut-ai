@@ -14,21 +14,29 @@
 
 ## 常用命令
 
-先设置真实凭证：
+请使用 Python 3.10 或更高版本，执行 `python -m pip install requests` 安装依赖。按[本地设置环境变量](../references/api-guide/02-auth-and-sign.md#本地设置环境变量)输入凭证。请保留 `.env.example` 的占位值。
 
-```bash
-export GHOSTCUT_APP_KEY="your_app_key"
-export GHOSTCUT_APP_SECRET="your_app_secret"
-```
+`sign` 会在本地打印签名，请勿分享输出。`upload` 仅输出 URL、存储对象 key 及接口返回的素材 ID。查询结果可能包含业务链接，仅在受控终端使用 `--raw` 查看完整响应。
 
-然后在 skill 根目录执行：
+在 Skill 根目录按需选择下列命令。调用 `/work/free` 会实际创建任务，可能消耗点卡。查询和导出前请用自己的作品 ID 替换 `521461135`。
 
 ```bash
 python scripts/ghostcut_api.py sign --payload examples/video-inpaint-advanced-lite-fullscreen.payload.json
 python scripts/ghostcut_api.py post --path /v-w-c/gateway/ve/work/free --payload examples/video-inpaint-advanced-lite-fullscreen.payload.json
 python scripts/ghostcut_api.py work-status 521461135
+python scripts/ghostcut_api.py export-tts 521461135 --output ./tts_meta.xlsx
 python scripts/ghostcut_api.py point-balance
 ```
+
+`export-tts` 适用于含 `rawResult.tts_results[].tts_meta_result[]` 的配音作品，可将台词、时间轴、角色和音频 URL 写入 Excel。使用前请安装 `openpyxl`。去文字示例不会生成配音数据。
+
+已有译制出海任务时，使用 `task/list` 返回的 `body[].id` 查询该任务下的作品：
+
+```bash
+python scripts/ghostcut_api.py work-status --project-ids 10001
+```
+
+`--project-ids` 对应请求体 `idProjects`；`--work-ids`（或原有位置参数）对应 `idWorks`。一次命令只选择一种 ID 输入方式。详细字段与结果读取见[视频任务状态查询](../references/api-guide/11-work-status-query.md)。
 
 ## 视频语音翻译 + 情感克隆
 
@@ -48,7 +56,6 @@ python examples/video_voice_translation_clone.py \
 
 说明：
 
-- `.env.example` 中是占位值，运行前替换为真实 `AppKey` 和 `AppSecret`。
 - 视频示例默认使用演示视频 URL。真实业务接入时，替换为自己的公网视频 URL；本地视频需先上传。
-- 创建任务成功后，从响应的 `body.dataList[0].id` 读取作品 ID，再用 `work-status` 查询。
+- 普通视频提交成功后，从 `body.dataList[0].id` 读取首个作品 ID，用 `work-status` 查询。图片任务 ID 直接读取 `body`，通过[图片查询接口](../references/api-guide/81-image-processing.md)查询。
 - 图片示例默认使用演示图片 URL。真实业务接入时，替换为自己的公网图片 URL；本地图片需先上传。

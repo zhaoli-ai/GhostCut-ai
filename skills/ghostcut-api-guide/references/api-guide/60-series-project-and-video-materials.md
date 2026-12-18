@@ -4,11 +4,9 @@
 
 ## 适用场景
 
-- 用户要新建一个译制出海项目或剧集。
-- 用户已有项目名称，但还没有 `idSeries`。
-- 用户要把本地视频或公网视频 URL 加入某个项目。
-- 用户要确认视频素材是否已完成云端预处理。
-- 用户要更新素材名称、标记源语言，或替换素材文件。
+- 创建译制出海项目，或按项目名称查询 `idSeries`。
+- 添加本地视频或公网视频 URL，确认云端预处理进度。
+- 更新素材名称、标记源语言或替换素材文件。
 
 ## 接口返回规则
 
@@ -44,7 +42,7 @@ AppSign: generated_app_sign
   "seriesDto": {
     "seriesName": "项目名称",
     "remark": "备注",
-    "callback": "https://yourdomain.com/callback",
+    "callback": "https://example.com/callback",
     "isDongman": 0
   }
 }
@@ -196,7 +194,7 @@ POST https://api.zhaoli.com/v-w-c/gateway/ve/series/video/import
   "url": "https://gc100.cdn.izhaoli.cn/ve_material_video/example/input.mp4",
   "materialName": "第一集",
   "fileName": "episode_001.mp4",
-  "callback": "https://yourdomain.com/material-callback"
+  "callback": "https://example.com/material-callback"
 }
 ```
 
@@ -343,11 +341,11 @@ POST https://api.zhaoli.com/v-w-c/gateway/ve/series/video/replace
 - [异步任务、轮询和回调机制](./15-async-and-callbacks.md)：查看 callback 回调格式、验签、重试、幂等和补偿轮询规则。
 - [译制出海错误与检查清单](./59-series-edit-errors-and-checklist.md)：提交前排查常见问题。
 
-## Agent 决策规则
+## 接入注意事项
 
-- 用户只有项目名称，没有 `idSeries` 时，先查项目列表；查不到再创建项目。
+- 已知项目名称时，先查项目列表获取 `idSeries`，避免重复创建项目。
 - 创建项目、导入视频或提交处理任务时，生产接入推荐设置 `callback`；轮询用于素材状态查询和补偿兜底。
-- 用户给本地视频路径时，走 `video_series` 上传；用户给公网视频 URL 时，走 `series/video/import`。
+- 本地视频用 `video_series` 上传，公网视频 URL 用 `series/video/import` 导入。
 - 不要把普通上传返回的临时视频 URL 当成 `idMaterialVideo`；译制出海任务需要素材 ID。
 - 创建或替换视频素材后，不要立刻提交剪辑任务；先查询素材状态，等 `downloadStatus=1` 且 `processStatus=1`。如果 `processStatus>1`，按[文件上传](./10-file-upload.md)中的视频素材状态枚举排查。
 - `items[].idMaterialVideo` 必须与顶层 `idSeries` 属于同一个项目。
